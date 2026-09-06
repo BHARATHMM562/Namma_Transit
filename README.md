@@ -67,3 +67,5 @@ The project is configured as a native Android app using **Capacitor** with nativ
 - 🧭 **Multi-Modal Route Planner**: Intelligent pathfinding with transfer instructions, walking times, and fare calculation.
 - 🎨 **Theme Engine & Display Toggles**: System Default (auto device dark/light detection), Dark Mode, and Light Mode with granular UI toggles.
 - ⭐ **Frequent Stations**: Save and manage quick-access station chips.
+
+Version control configured through Android Studio.
