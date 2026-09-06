@@ -1,0 +1,1 @@
+{"name":"Namma Transit - Metro Live Tracker","description":"Live tracking, ETA predictions, route planning and network status for Bangalore\u0027s Namma Metro system.","requestFramePermissions":["geolocation"],"majorCapabilities":["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]}

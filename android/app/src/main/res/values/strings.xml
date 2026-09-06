@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Namma Transit</string>
+    <string name="title_activity_main">Namma Transit</string>
+    <string name="package_name">com.nammatransit.metrotracker</string>
+    <string name="custom_url_scheme">com.nammatransit.metrotracker</string>
+</resources>
