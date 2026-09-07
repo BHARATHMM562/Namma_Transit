@@ -162,18 +162,14 @@ export const RoutePlannerView: React.FC<RoutePlannerViewProps> = ({
     });
   }, [originId, destinationId, isLiveMode]);
 
-  // Real-time ticking clock every 3 seconds to keep countdowns and timestamps fresh
+  // Periodic clock update every 15 seconds to keep timestamps fresh without pathfinding churn
   useEffect(() => {
     const timer = setInterval(() => {
-      const now = Date.now();
-      setCurrentTimeMs(now);
-      if (isLiveMode) {
-        setRoutes(findRoutes(originId, destinationId, now));
-      }
-    }, 3000);
+      setCurrentTimeMs(Date.now());
+    }, 15000);
 
     return () => clearInterval(timer);
-  }, [originId, destinationId, isLiveMode]);
+  }, []);
 
   // Recalculate routes whenever origin, destination, or departure offset changes
   useEffect(() => {

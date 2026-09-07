@@ -42,6 +42,7 @@ import { gtfsStaticService } from '../services/gtfsStaticService';
 import { gtfsRealtimeService } from '../services/gtfsRealtimeService';
 import { crowdsourceStore } from '../services/crowdsourceStore';
 import { UserLocationState, AppSettings, ThemeMode, NetworkAlert, GTFSStaticMetadata, GTFSRealtimeFeedState } from '../types';
+import { useTheme } from '../context/ThemeContext';
 
 interface MoreViewProps {
   initialTab?: 'settings' | 'options' | 'timings' | 'gtfs' | 'network-status';
@@ -51,8 +52,8 @@ interface MoreViewProps {
 
 export const MoreView: React.FC<MoreViewProps> = ({ initialTab = 'settings', onPlanTrip, onSelectStation }) => {
   const [activeTab, setActiveTab] = useState<'settings' | 'options' | 'timings' | 'gtfs' | 'network-status'>(initialTab);
+  const { isDark, tokens, setTheme: setAppTheme, themeMode } = useTheme();
   const [settings, setSettings] = useState<AppSettings>(settingsService.getSettings());
-  const [isDark, setIsDark] = useState<boolean>(settingsService.isDark());
   const [userLocState, setUserLocState] = useState<UserLocationState>(userLocationService.getState());
 
   // Day filter for Operating Timings ('auto' | 'weekday' | 'saturday' | 'sunday')
@@ -78,7 +79,6 @@ export const MoreView: React.FC<MoreViewProps> = ({ initialTab = 'settings', onP
   useEffect(() => {
     const unsubSettings = settingsService.subscribe(() => {
       setSettings(settingsService.getSettings());
-      setIsDark(settingsService.isDark());
       setNetworkLines(getAllLines(settingsService.isDark()));
     });
     const unsubLoc = userLocationService.subscribe(() => {
@@ -113,7 +113,7 @@ export const MoreView: React.FC<MoreViewProps> = ({ initialTab = 'settings', onP
   }, []);
 
   const handleSetTheme = (theme: ThemeMode) => {
-    settingsService.updateSettings({ theme });
+    setAppTheme(theme);
   };
 
   const handleRemoveFrequentStation = (stationId: string) => {
@@ -200,7 +200,7 @@ export const MoreView: React.FC<MoreViewProps> = ({ initialTab = 'settings', onP
 
         {/* ===================== UNIFIED VIEW: PREFERENCES & TRANSIT TOOLS ===================== */}
         {isMainView && (
-          <div className="space-y-6 animate-fadeIn">
+          <div className="space-y-6">
             {/* Theme Selector */}
             <div className={`backdrop-blur-lg rounded-3xl p-5 shadow-xl border space-y-3 ${
               isDark ? 'bg-slate-900/50 border-white/10' : 'bg-white/90 border-slate-200 shadow-sm'
@@ -624,7 +624,7 @@ export const MoreView: React.FC<MoreViewProps> = ({ initialTab = 'settings', onP
 
         {/* ===================== SUB-VIEW: LIVE NETWORK LINE STATUS ===================== */}
         {activeTab === 'network-status' && (
-          <div className="space-y-4 animate-fadeIn">
+          <div className="space-y-4">
             <button
               onClick={() => setActiveTab('options')}
               className={`text-xs font-bold flex items-center gap-1 mb-1 cursor-pointer transition-colors ${
@@ -758,7 +758,7 @@ export const MoreView: React.FC<MoreViewProps> = ({ initialTab = 'settings', onP
 
         {/* ===================== SUB-VIEW: FIRST & LAST TRAIN TIMINGS (TWO-WAY BIDIRECTIONAL) ===================== */}
         {activeTab === 'timings' && (
-          <div className="space-y-5 animate-fadeIn">
+          <div className="space-y-5">
             <button
               onClick={() => setActiveTab('options')}
               className={`text-xs font-bold flex items-center gap-1 mb-1 cursor-pointer transition-colors ${
@@ -1184,7 +1184,7 @@ export const MoreView: React.FC<MoreViewProps> = ({ initialTab = 'settings', onP
 
         {/* ===================== SUB-VIEW: GTFS STATIC DATA & HYBRID PIPELINE ===================== */}
         {activeTab === 'gtfs' && (
-          <div className="space-y-5 animate-fadeIn">
+          <div className="space-y-5">
             <button
               onClick={() => setActiveTab('options')}
               className={`text-xs font-bold flex items-center gap-1 mb-2 cursor-pointer transition-colors ${

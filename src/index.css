@@ -98,15 +98,44 @@
   scrollbar-width: none;
 }
 
+/* Smooth global color cross-fade for seamless dark/light theme switching */
+body,
+.app-root,
+header#main-header,
+nav#bottom-navigation-bar,
+.glass-panel,
+.glass-card,
+.glass-modal,
+.glass-input,
+.glass-pill,
+.glass-dropdown,
+button,
+h1, h2, h3, h4, h5, h6,
+p, span, label,
+.leaflet-container {
+  transition-property: background-color, border-color, color, fill, stroke, box-shadow;
+  transition-duration: 250ms;
+  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
 /* Leaflet Container Dark / Light Styles */
 .leaflet-container {
   font-family: inherit;
   background-color: #020617 !important;
-  transition: background-color 0.3s ease;
 }
 
 html.light .leaflet-container {
   background-color: #f8fafc !important;
+}
+
+/* Fix Leaflet tile blend mode and prevent tearing/glitching in WebViews */
+.leaflet-container img.leaflet-tile {
+  mix-blend-mode: normal !important;
+}
+
+/* Smooth tile filter transition on theme change - keeps tiles rendered continuously */
+.leaflet-tile {
+  transition: filter 300ms cubic-bezier(0.4, 0, 0.2, 1) !important;
 }
 
 /* OpenStreetMap Dark Mode Tile Styling: Inverts bright roads & land into sleek midnight charcoal,
@@ -392,6 +421,7 @@ html.light .text-slate-500 {
 
 /* Ensure purple highlight selected elements in light mode always have high-contrast black text */
 html.light .bg-purple-600\/30,
+html.light .bg-purple-600\/35,
 html.light .bg-purple-500\/20,
 html.light .bg-purple-500\/25,
 html.light .bg-purple-500\/30,
@@ -401,6 +431,7 @@ html.light .bg-purple-200 {
 }
 
 html.light .bg-purple-600\/30 *,
+html.light .bg-purple-600\/35 *,
 html.light .bg-purple-500\/20 *,
 html.light .bg-purple-500\/25 *,
 html.light .bg-purple-500\/30 *,
@@ -447,3 +478,39 @@ html.light .custom-station-pin .w-3\.5 {
 html.light .ambient-glow {
   opacity: 0.25 !important;
 }
+
+/* Smooth Continuous Tracked Train Marker Glow Animation */
+@keyframes tracked-marker-halo-breathe {
+  0% {
+    transform: scale(0.92);
+    opacity: 0.70;
+    box-shadow: 0 0 0 0 rgba(255, 87, 34, 0.75);
+  }
+  50% {
+    transform: scale(1.42);
+    opacity: 0.22;
+    box-shadow: 0 0 28px 8px rgba(255, 87, 34, 0.35);
+  }
+  100% {
+    transform: scale(0.92);
+    opacity: 0.70;
+    box-shadow: 0 0 0 0 rgba(255, 87, 34, 0.75);
+  }
+}
+
+.tracked-train-halo {
+  position: absolute;
+  width: 46px;
+  height: 46px;
+  border-radius: 9999px;
+  background: radial-gradient(circle, rgba(255, 87, 34, 0.35) 0%, rgba(255, 87, 34, 0.08) 70%, transparent 100%);
+  animation: tracked-marker-halo-breathe 2.4s ease-in-out infinite;
+  pointer-events: none;
+  will-change: transform, opacity, box-shadow;
+}
+
+.tracked-train-badge {
+  box-shadow: 0 0 16px rgba(255, 87, 34, 0.85);
+  pointer-events: none;
+}
+

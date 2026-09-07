@@ -14,6 +14,10 @@ import { StatusBar, Style } from '@capacitor/status-bar';
 import { SplashScreen } from '@capacitor/splash-screen';
 
 import { isStationOperational } from './config/lines.config';
+import { ThemeProvider } from './context/ThemeContext';
+import { gtfsRealtimeService } from './services/gtfsRealtimeService';
+import { liveAlertsService } from './services/liveAlertsService';
+import { userLocationService } from './services/userLocationService';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<TabType>('map');
@@ -37,6 +41,49 @@ export default function App() {
   });
   
   const [isSearchModalOpen, setIsSearchModalOpen] = useState(false);
+
+  // Centralized Application Lifecycle: Pause background GPS, radio polling, and timers when app is hidden or minimized
+  useEffect(() => {
+    const handleBackground = () => {
+      gtfsRealtimeService.pauseStreaming();
+      liveAlertsService.pausePolling();
+      userLocationService.pauseTracking();
+    };
+
+    const handleForeground = () => {
+      gtfsRealtimeService.resumeStreaming();
+      liveAlertsService.resumePolling();
+      userLocationService.resumeTracking();
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        handleBackground();
+      } else {
+        handleForeground();
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    let capAppStateSub: Promise<any> | null = null;
+    if (Capacitor.isNativePlatform()) {
+      capAppStateSub = CapApp.addListener('appStateChange', ({ isActive }) => {
+        if (isActive) {
+          handleForeground();
+        } else {
+          handleBackground();
+        }
+      });
+    }
+
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      if (capAppStateSub) {
+        capAppStateSub.then((sub) => sub.remove()).catch(() => {});
+      }
+    };
+  }, []);
 
   useEffect(() => {
     settingsService.init();
@@ -86,107 +133,103 @@ export default function App() {
   };
 
   return (
-    <div className="app-root min-h-screen bg-[var(--glass-canvas-bg)] text-[var(--text-primary)] flex flex-col font-sans selection:bg-purple-500/30 selection:text-purple-200 relative overflow-x-hidden transition-colors duration-300">
-      {/* Dynamic 5-Color Glass Refraction Light Orbs */}
-      <div
-        className="ambient-glow fixed top-[-15%] left-[-10%] w-[600px] h-[600px] rounded-full blur-[140px] pointer-events-none -z-0 opacity-20"
-        style={{ backgroundColor: 'var(--c-purple)' }}
-      />
-      <div
-        className="ambient-glow fixed bottom-[-15%] right-[-10%] w-[600px] h-[600px] rounded-full blur-[140px] pointer-events-none -z-0 opacity-20"
-        style={{ backgroundColor: 'var(--c-cyan)' }}
-      />
-      <div
-        className="ambient-glow fixed top-[35%] right-[5%] w-[450px] h-[450px] rounded-full blur-[120px] pointer-events-none -z-0 opacity-15"
-        style={{ backgroundColor: 'var(--c-green)' }}
-      />
-      <div
-        className="ambient-glow fixed bottom-[30%] left-[5%] w-[400px] h-[400px] rounded-full blur-[130px] pointer-events-none -z-0 opacity-15"
-        style={{ backgroundColor: 'var(--c-yellow)' }}
-      />
-      <div
-        className="ambient-glow fixed top-[10%] right-[30%] w-[350px] h-[350px] rounded-full blur-[120px] pointer-events-none -z-0 opacity-15"
-        style={{ backgroundColor: 'var(--c-red)' }}
-      />
+    <ThemeProvider>
+      <div className="app-root min-h-screen bg-[var(--glass-canvas-bg)] text-[var(--text-primary)] flex flex-col font-sans selection:bg-purple-500/30 selection:text-purple-200 relative overflow-x-hidden">
+        {/* Dynamic 5-Color Glass Refraction Light Orbs */}
+        <div
+          className="ambient-glow fixed top-[-15%] left-[-10%] w-[600px] h-[600px] rounded-full blur-[140px] pointer-events-none -z-0 opacity-20"
+          style={{ backgroundColor: 'var(--c-purple)' }}
+        />
+        <div
+          className="ambient-glow fixed bottom-[-15%] right-[-10%] w-[600px] h-[600px] rounded-full blur-[140px] pointer-events-none -z-0 opacity-20"
+          style={{ backgroundColor: 'var(--c-cyan)' }}
+        />
+        <div
+          className="ambient-glow fixed top-[35%] right-[5%] w-[450px] h-[450px] rounded-full blur-[120px] pointer-events-none -z-0 opacity-15"
+          style={{ backgroundColor: 'var(--c-green)' }}
+        />
+        <div
+          className="ambient-glow fixed bottom-[30%] left-[5%] w-[400px] h-[400px] rounded-full blur-[130px] pointer-events-none -z-0 opacity-15"
+          style={{ backgroundColor: 'var(--c-yellow)' }}
+        />
+        <div
+          className="ambient-glow fixed top-[10%] right-[30%] w-[350px] h-[350px] rounded-full blur-[120px] pointer-events-none -z-0 opacity-15"
+          style={{ backgroundColor: 'var(--c-red)' }}
+        />
 
+        {/* Top Main Navigation Header */}
+        <Header
+          onOpenSearch={() => setIsSearchModalOpen(true)}
+        />
 
-      {/* Top Main Navigation Header */}
-      <Header
-        onOpenSearch={() => setIsSearchModalOpen(true)}
-      />
+        {/* Main View Area based on Active Tab */}
+        <main className="flex-1 w-full relative z-10">
+          {activeTab === 'map' && (
+            <MetroMap
+              onSelectStation={handleSelectStation}
+              onPlanTripFromStation={handlePlanTripFromStation}
+              selectedStationId={selectedStationId}
+            />
+          )}
 
+          {activeTab === 'station' && (
+            <StationDetailView
+              stationId={selectedStationId}
+              onSelectStation={(stnId) => setSelectedStationId(stnId)}
+              onPlanTripFromStation={handlePlanTripFromStation}
+            />
+          )}
 
+          {activeTab === 'plan' && (
+            <RoutePlannerView
+              initialOriginStationId={plannedOriginId}
+              initialDestStationId={plannedDestId}
+              onStationChange={handleUpdatePlannedStations}
+              onSelectStation={handleSelectStation}
+              onNavigateToSettings={() => setActiveTab('more')}
+              onSwitchToMap={() => setActiveTab('map')}
+            />
+          )}
 
-      {/* Main View Area based on Active Tab */}
-      <main className="flex-1 w-full relative z-10">
-        {activeTab === 'map' && (
-          <MetroMap
-            onSelectStation={handleSelectStation}
-            onPlanTripFromStation={handlePlanTripFromStation}
-            selectedStationId={selectedStationId}
-          />
-        )}
+          {activeTab === 'status' && (
+            <MoreView
+              initialTab="network-status"
+              onPlanTrip={handlePlanTripFromStation}
+              onSelectStation={handleSelectStation}
+            />
+          )}
 
+          {activeTab === 'updates' && (
+            <UpdatesView
+              onSelectStation={handleSelectStation}
+            />
+          )}
 
-        {activeTab === 'station' && (
-          <StationDetailView
-            stationId={selectedStationId}
-            onSelectStation={(stnId) => setSelectedStationId(stnId)}
-            onPlanTripFromStation={handlePlanTripFromStation}
-          />
-        )}
+          {activeTab === 'more' && (
+            <MoreView
+              onPlanTrip={handlePlanTripFromStation}
+              onSelectStation={handleSelectStation}
+            />
+          )}
+        </main>
 
-        {activeTab === 'plan' && (
-          <RoutePlannerView
-            initialOriginStationId={plannedOriginId}
-            initialDestStationId={plannedDestId}
-            onStationChange={handleUpdatePlannedStations}
-            onSelectStation={handleSelectStation}
-            onNavigateToSettings={() => setActiveTab('more')}
-            onSwitchToMap={() => setActiveTab('map')}
-          />
-        )}
+        {/* Persistent Bottom Navigation matching screenshots */}
+        <BottomNav
+          activeTab={activeTab}
+          onChangeTab={(tab) => {
+            setActiveTab(tab);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
+        />
 
-        {activeTab === 'status' && (
-          <MoreView
-            initialTab="network-status"
-            onPlanTrip={handlePlanTripFromStation}
-            onSelectStation={handleSelectStation}
-          />
-        )}
-
-        {activeTab === 'updates' && (
-          <UpdatesView
-            onSelectStation={handleSelectStation}
-          />
-        )}
-
-        {activeTab === 'more' && (
-          <MoreView
-            onPlanTrip={handlePlanTripFromStation}
-            onSelectStation={handleSelectStation}
-          />
-        )}
-      </main>
-
-
-
-      {/* Persistent Bottom Navigation matching screenshots */}
-      <BottomNav
-        activeTab={activeTab}
-        onChangeTab={(tab) => {
-          setActiveTab(tab);
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-        }}
-      />
-
-      {/* Search Modal */}
-      <SearchModal
-        isOpen={isSearchModalOpen}
-        onClose={() => setIsSearchModalOpen(false)}
-        onSelectStation={handleSelectStation}
-      />
-    </div>
+        {/* Search Modal */}
+        <SearchModal
+          isOpen={isSearchModalOpen}
+          onClose={() => setIsSearchModalOpen(false)}
+          onSelectStation={handleSelectStation}
+        />
+      </div>
+    </ThemeProvider>
   );
 }
 

@@ -48,24 +48,11 @@ class UserLocationService {
 
   private watchId: number | string | null = null;
   private listeners: Set<() => void> = new Set();
+  private wasTrackingBeforePause: boolean = false;
+  private isHighAccuracyActive: boolean = false;
 
   constructor() {
-    // Check initial permission if available
-    if (Capacitor.isNativePlatform()) {
-      Geolocation.checkPermissions().then((perm) => {
-        if (perm.location === 'granted') {
-          this.startTracking();
-        }
-      }).catch(() => {});
-    } else if (typeof navigator !== 'undefined' && 'permissions' in navigator) {
-      navigator.permissions.query({ name: 'geolocation' as PermissionName }).then((result) => {
-        if (result.state === 'granted') {
-          this.startTracking();
-        }
-      }).catch(() => {
-        // Ignore permission query error on unsupported browsers
-      });
-    }
+    // Note: Do not auto-start high-power GPS in constructor; wait until active screen requests it.
   }
 
   public getState(): UserLocationState {
@@ -82,15 +69,21 @@ class UserLocationService {
   }
 
   /**
-   * Start live GPS tracking using Capacitor Geolocation (Native) or Web Geolocation API
+   * Start live location tracking.
+   * Defaults to power-efficient balanced accuracy (network/wifi) to prevent phone heating.
+   * High-accuracy GPS satellite receiver is activated only when explicitly requested.
    */
-  public async startTracking(): Promise<void> {
+  public async startTracking(options: { highAccuracy?: boolean } = {}): Promise<void> {
+    const highAccuracy = Boolean(options.highAccuracy);
+    this.isHighAccuracyActive = highAccuracy;
+    this.wasTrackingBeforePause = true;
+
     this.state.status = 'requesting';
     this.state.error = null;
     this.notify();
 
     if (this.watchId !== null) {
-      this.stopTracking();
+      this.stopTracking(false);
     }
 
     if (Capacitor.isNativePlatform()) {
@@ -105,9 +98,9 @@ class UserLocationService {
 
         this.watchId = await Geolocation.watchPosition(
           {
-            enableHighAccuracy: true,
+            enableHighAccuracy: highAccuracy,
             timeout: 15000,
-            maximumAge: 3000,
+            maximumAge: highAccuracy ? 3000 : 10000,
           },
           (position, err) => {
             if (err || !position) {
@@ -170,27 +163,48 @@ class UserLocationService {
         this.notify();
       },
       {
-        enableHighAccuracy: true,
+        enableHighAccuracy: highAccuracy,
         timeout: 15000,
-        maximumAge: 3000,
+        maximumAge: highAccuracy ? 3000 : 10000,
       }
     );
   }
 
   /**
-   * Stop GPS watching
+   * Stop GPS watching and release hardware radio.
    */
-  public stopTracking(): void {
+  public stopTracking(resetResumeFlag: boolean = true): void {
+    if (resetResumeFlag) {
+      this.wasTrackingBeforePause = false;
+    }
     if (this.watchId !== null) {
-      if (Capacitor.isNativePlatform() && typeof this.watchId === 'string') {
-        Geolocation.clearWatch({ id: this.watchId });
-      } else if (typeof navigator !== 'undefined' && navigator.geolocation && typeof this.watchId === 'number') {
-        navigator.geolocation.clearWatch(this.watchId);
+      if (Capacitor.isNativePlatform()) {
+        Geolocation.clearWatch({ id: String(this.watchId) }).catch(() => {});
+      } else if (typeof navigator !== 'undefined' && navigator.geolocation) {
+        navigator.geolocation.clearWatch(Number(this.watchId));
       }
       this.watchId = null;
     }
     this.state.status = 'prompt';
     this.notify();
+  }
+
+  /**
+   * Pause tracking when app is minimized/backgrounded to eliminate battery drain and device heat.
+   */
+  public pauseTracking(): void {
+    if (this.watchId !== null) {
+      this.stopTracking(false); // preserves wasTrackingBeforePause
+    }
+  }
+
+  /**
+   * Resume tracking when app returns to foreground if it was active before.
+   */
+  public resumeTracking(): void {
+    if (this.wasTrackingBeforePause && this.watchId === null) {
+      this.startTracking({ highAccuracy: this.isHighAccuracyActive });
+    }
   }
 
   /**

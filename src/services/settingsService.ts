@@ -7,6 +7,9 @@
  * - Frequent Stations list for instant quick-planning
  */
 
+import { Capacitor } from '@capacitor/core';
+import { StatusBar, Style } from '@capacitor/status-bar';
+
 export type ThemeMode = 'system' | 'dark' | 'light';
 
 export interface AppSettings {
@@ -123,6 +126,11 @@ class SettingsService {
       root.classList.remove('dark');
       root.setAttribute('data-theme', 'light');
       root.style.colorScheme = 'light';
+    }
+
+    if (Capacitor.isNativePlatform()) {
+      StatusBar.setStyle({ style: isDark ? Style.Dark : Style.Light }).catch(() => {});
+      StatusBar.setBackgroundColor({ color: isDark ? '#020617' : '#f8fafc' }).catch(() => {});
     }
   }
 

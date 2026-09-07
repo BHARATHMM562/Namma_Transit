@@ -161,9 +161,9 @@ class GTFSScheduleService {
     let curDispatchMins = firstDispatchMins;
     let tripSeq = 1;
 
-    // Standard BMRCL hop metrics: ~110s transit between stations + 30s dwell time
-    const transitSec = 110;
-    const dwellSec = 30;
+    // Standard BMRCL hop metrics: ~106s transit between stations + 14s dwell time
+    const transitSec = 106;
+    const dwellSec = 14;
 
     while (curDispatchMins <= lastDispatchMins) {
       let headway = headways.nonPeak || 6;
@@ -325,8 +325,8 @@ class GTFSScheduleService {
 
           matchedLat = curStn.lat + (nextStn.lat - curStn.lat) * progress;
           matchedLon = curStn.lon + (nextStn.lon - curStn.lon) * progress;
-          speedKmph = Math.round(35 + Math.sin(progress * Math.PI) * 18);
-          status = progress > 0.8 ? 'approaching' : 'in_transit';
+          speedKmph = Math.round(20 + Math.sin(progress * Math.PI) * 38);
+          status = progress > 0.72 ? 'approaching' : 'in_transit';
           currentStationId = curStop.stationId;
           nextStationId = nextStop.stationId;
           progressFraction = progress;

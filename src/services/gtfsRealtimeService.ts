@@ -31,7 +31,7 @@ class GTFSRealtimeService {
   private customDelays: Map<string, number> = new Map(); // Manual or simulated delay overrides in seconds
 
   private pollTimer: NodeJS.Timeout | null = null;
-  private countdownTimer: NodeJS.Timeout | null = null;
+  private isPaused: boolean = false;
   private listeners: (() => void)[] = [];
 
   constructor() {
@@ -40,7 +40,12 @@ class GTFSRealtimeService {
   }
 
   public getFeedState(): GTFSRealtimeFeedState {
-    return { ...this.feedState };
+    const elapsedSec = Math.floor((Date.now() - this.feedState.lastPollTimestamp) / 1000);
+    const remaining = Math.max(0, this.feedState.pollIntervalSeconds - (elapsedSec % this.feedState.pollIntervalSeconds));
+    return {
+      ...this.feedState,
+      nextPollCountdownSeconds: remaining,
+    };
   }
 
   public getTripUpdates(): GTFSTripUpdate[] {
@@ -100,25 +105,36 @@ class GTFSRealtimeService {
     this.pollRealtimeFeed();
   }
 
+  /**
+   * Pause polling when app is minimized/hidden to stop CPU and network activity.
+   */
+  public pauseStreaming(): void {
+    if (this.isPaused) return;
+    this.isPaused = true;
+    if (this.pollTimer) {
+      clearInterval(this.pollTimer);
+      this.pollTimer = null;
+    }
+  }
+
+  /**
+   * Resume polling when app returns to foreground.
+   */
+  public resumeStreaming(): void {
+    if (!this.isPaused) return;
+    this.isPaused = false;
+    this.pollRealtimeFeed();
+    this.startStreaming();
+  }
+
   private startStreaming() {
+    if (this.pollTimer) {
+      clearInterval(this.pollTimer);
+    }
     // 15-second polling interval
     this.pollTimer = setInterval(() => {
       this.pollRealtimeFeed();
     }, 15000);
-
-    // 1-second countdown ticker for feed health monitor
-    this.countdownTimer = setInterval(() => {
-      if (this.feedState.status === 'connected') {
-        this.feedState.nextPollCountdownSeconds = Math.max(
-          0,
-          this.feedState.nextPollCountdownSeconds - 1
-        );
-        if (this.feedState.nextPollCountdownSeconds === 0) {
-          this.feedState.nextPollCountdownSeconds = 15;
-        }
-        this.notify();
-      }
-    }, 1000);
   }
 
   private pollRealtimeFeed() {

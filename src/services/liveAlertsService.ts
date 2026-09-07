@@ -720,6 +720,25 @@ class LiveAlertsService {
   }
 
   /**
+   * Pause polling when app is minimized or backgrounded to eliminate wakeups.
+   */
+  public pausePolling(): void {
+    if (this.pollingInterval) {
+      clearInterval(this.pollingInterval);
+      this.pollingInterval = null;
+    }
+  }
+
+  /**
+   * Resume polling when app returns to foreground.
+   */
+  public resumePolling(): void {
+    if (!this.pollingInterval) {
+      this.startLivePolling();
+    }
+  }
+
+  /**
    * Fetch announcements for the full trailing 15-day window on every cycle.
    * Runs continuously every 5 minutes. If no new announcements exist, waits for next cycle without error.
    */

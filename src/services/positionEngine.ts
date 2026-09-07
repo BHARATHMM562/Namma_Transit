@@ -204,14 +204,36 @@ export function snapToPolyline(
 
 class PositionEngine {
   private simulatedTimeOffset: number = 0;
+  private smoothingMap: Map<string, {
+    renderedLat: number;
+    renderedLon: number;
+    lastRenderTime: number;
+    targetLat: number;
+    targetLon: number;
+    lastFetchTime: number;
+    speedKmph: number;
+  }> = new Map();
 
   public setTimeOffset(offsetMs: number) {
     this.simulatedTimeOffset = offsetMs;
   }
 
   /**
+   * Unified accessor to get the current millisecond-interpolated state for a specific train.
+   * Consumed by both the Leaflet marker rendering loop and the tracking HUD popup.
+   */
+  public getInterpolatedTrain(tripIdOrTrainId: string, customDateOrMs?: Date | number): TrainPosition | null {
+    if (!tripIdOrTrainId) return null;
+    const activeTrains = this.getActiveTrains(customDateOrMs);
+    return (
+      activeTrains.find((t) => t.tripId === tripIdOrTrainId || t.trainId === tripIdOrTrainId) || null
+    );
+  }
+
+  /**
    * Compute live blended train positions for ALL active trips across Bangalore Metro.
    * Strictly GTFS-driven: zero trains returned if no trips are actively running per GTFS static data.
+   * Continuously interpolates on every frame between discrete GTFS-RT / GPS fetches.
    */
   public getActiveTrains(customDateOrMs?: Date | number): TrainPosition[] {
     const currentTimeMs = customDateOrMs
@@ -221,16 +243,15 @@ class PositionEngine {
     // 1. Fetch strictly GTFS-verified active train positions from shared central service
     const basePositions = gtfsScheduleService.getActiveTrainPositions(currentTimeMs);
     if (basePositions.length === 0) {
+      this.smoothingMap.clear();
       return [];
     }
 
     const polylineMap: Record<string, [number, number][]> = {};
     const activeRide = crowdsourceStore.getActiveRide();
 
-    // 2. Enhance active trains with verified crowdsourced rider GPS if in range
+    // 2. Enhance active trains with verified live GTFS-RT and crowdsourced rider GPS if in range
     return basePositions.map((train) => {
-      let finalLat = train.lat;
-      let finalLon = train.lon;
       let speedKmph = train.speedKmph || 40;
       let source = train.source;
       let isRiderVerifiedExact = false;
@@ -241,6 +262,7 @@ class PositionEngine {
       }
       const polyline = polylineMap[train.lineId];
 
+      // Check crowdsourced reports
       const recentReports = crowdsourceStore.getRecentReportsForTrip(train.tripId, 120000);
       riderCount = recentReports.length;
 
@@ -259,9 +281,16 @@ class PositionEngine {
         }
       }
 
+      // Check GTFS-RT vehicle position feed
+      const rtVehicle = gtfsRealtimeService.getVehiclePosition(train.tripId);
+      let targetLat = train.lat;
+      let targetLon = train.lon;
+      let hasLiveFetch = false;
+
       if (recentReports.length > 0) {
         source = 'live';
         isRiderVerifiedExact = true;
+        hasLiveFetch = true;
         let sumLat = 0;
         let sumLon = 0;
         let sumSpeed = 0;
@@ -269,14 +298,99 @@ class PositionEngine {
           const snapped = snapToPolyline(report.lat, report.lon, polyline);
           sumLat += snapped.lat;
           sumLon += snapped.lon;
-          if (report.speedKmph) {
-            sumSpeed += report.speedKmph;
-          }
+          if (report.speedKmph) sumSpeed += report.speedKmph;
         }
-        finalLat = sumLat / recentReports.length;
-        finalLon = sumLon / recentReports.length;
-        if (sumSpeed > 0) {
-          speedKmph = Math.round(sumSpeed / recentReports.length);
+        targetLat = sumLat / recentReports.length;
+        targetLon = sumLon / recentReports.length;
+        if (sumSpeed > 0) speedKmph = Math.round(sumSpeed / recentReports.length);
+      } else if (rtVehicle) {
+        source = 'live';
+        hasLiveFetch = true;
+        const snapped = snapToPolyline(rtVehicle.lat, rtVehicle.lon, polyline);
+        targetLat = snapped.lat;
+        targetLon = snapped.lon;
+        if (rtVehicle.speedKmph) speedKmph = rtVehicle.speedKmph;
+      }
+
+      // Continuous dead-reckoning and smoothing between fetches:
+      // Decouple rendering from fetching so markers never freeze for 10-15s and teleport.
+      let finalLat = targetLat;
+      let finalLon = targetLon;
+      let status = train.status;
+
+      let smoothing = this.smoothingMap.get(train.tripId);
+      if (hasLiveFetch) {
+        if (!smoothing) {
+          smoothing = {
+            renderedLat: targetLat,
+            renderedLon: targetLon,
+            lastRenderTime: currentTimeMs,
+            targetLat,
+            targetLon,
+            lastFetchTime: currentTimeMs,
+            speedKmph,
+          };
+          this.smoothingMap.set(train.tripId, smoothing);
+          finalLat = targetLat;
+          finalLon = targetLon;
+        } else {
+          // Check if target changed (new fetch arrived)
+          if (smoothing.targetLat !== targetLat || smoothing.targetLon !== targetLon) {
+            smoothing.targetLat = targetLat;
+            smoothing.targetLon = targetLon;
+            smoothing.lastFetchTime = currentTimeMs;
+            smoothing.speedKmph = speedKmph;
+          }
+
+          // Smoothly interpolate between renderedLat and targetLat over the fetch window (12-15s)
+          const timeSinceFetch = Math.max(0, currentTimeMs - smoothing.lastFetchTime);
+          const dt = Math.max(0, Math.min(1000, currentTimeMs - smoothing.lastRenderTime));
+          const blendAlpha = Math.min(1, dt / 1200); // 1.2s smooth easing toward fresh target
+
+          smoothing.renderedLat += (smoothing.targetLat - smoothing.renderedLat) * blendAlpha;
+          smoothing.renderedLon += (smoothing.targetLon - smoothing.renderedLon) * blendAlpha;
+
+          // If fetch window has elapsed and train is en route, advance smoothly along track polyline
+          if (timeSinceFetch > 2000 && speedKmph > 0) {
+            const nextStn = STATIONS[train.nextStationId];
+            if (nextStn) {
+              const bearing = calculateBearing(smoothing.renderedLat, smoothing.renderedLon, nextStn.lat, nextStn.lon);
+              const speedMetersPerSec = (speedKmph * 1000) / 3600;
+              const moveDistMeters = (speedMetersPerSec * dt) / 1000;
+              const R = 6371e3;
+              const dLat = (moveDistMeters * Math.cos((bearing * Math.PI) / 180)) / R;
+              const dLon = (moveDistMeters * Math.sin((bearing * Math.PI) / 180)) / (R * Math.cos((smoothing.renderedLat * Math.PI) / 180));
+              smoothing.renderedLat += (dLat * 180) / Math.PI;
+              smoothing.renderedLon += (dLon * 180) / Math.PI;
+            }
+          }
+
+          smoothing.lastRenderTime = currentTimeMs;
+          finalLat = smoothing.renderedLat;
+          finalLon = smoothing.renderedLon;
+        }
+      } else {
+        // Pure schedule-based position: already advances smoothly every frame via gtfsScheduleService
+        this.smoothingMap.delete(train.tripId);
+        finalLat = train.lat;
+        finalLon = train.lon;
+      }
+
+      // Re-evaluate live station proximity & status from interpolated geographic position
+      const curStn = STATIONS[train.currentStationId];
+      const nextStn = STATIONS[train.nextStationId];
+      if (curStn && nextStn) {
+        const distToNext = calculateDistanceMeters(finalLat, finalLon, nextStn.lat, nextStn.lon);
+        const distToCur = calculateDistanceMeters(finalLat, finalLon, curStn.lat, curStn.lon);
+
+        if (distToCur < 45 && train.progressFraction < 0.2) {
+          status = 'at_station';
+        } else if (distToNext < 45) {
+          status = 'at_station';
+        } else if (distToNext < 380 || train.progressFraction > 0.70) {
+          status = 'approaching';
+        } else {
+          status = 'in_transit';
         }
       }
 
@@ -286,6 +400,7 @@ class PositionEngine {
         lon: finalLon,
         speedKmph: Math.round(speedKmph),
         speedKmH: Math.round(speedKmph),
+        status,
         source,
         crowdsourcedRiderCount: riderCount,
         isRiderVerifiedExact,

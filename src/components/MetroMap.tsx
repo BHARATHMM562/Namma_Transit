@@ -43,6 +43,7 @@ export const MetroMap: React.FC<MetroMapProps> = ({
   const tileLayerRef = useRef<L.TileLayer | null>(null);
   const trackLayersRef = useRef<{ [key: string]: L.Polyline }>({});
   const stationMarkersRef = useRef<{ [key: string]: L.Marker }>({});
+  const stationMarkerMetaRef = useRef<{ [key: string]: string }>({});
   const trainMarkersRef = useRef<{ [key: string]: L.Marker }>({});
   const markerMetaRef = useRef<{ [key: string]: string }>({});
   const maintLayersRef = useRef<{ [key: string]: L.Layer }>({});
@@ -51,6 +52,11 @@ export const MetroMap: React.FC<MetroMapProps> = ({
   const lastStateSyncTimeRef = useRef<number>(0);
   const isZoomingRef = useRef<boolean>(false);
   const pendingLocateCenterRef = useRef<boolean>(false);
+
+  // Direct DOM refs for zero-latency, zero-flicker HUD in-place updates
+  const trackedHudStatusRef = useRef<HTMLSpanElement>(null);
+  const trackedHudSpeedRef = useRef<HTMLSpanElement>(null);
+  const trackedHudTrainIdRef = useRef<HTMLSpanElement>(null);
 
   const [currentZoom, setCurrentZoom] = useState<number>(12);
   const [searchQuery, setSearchQuery] = useState('');
@@ -67,17 +73,9 @@ export const MetroMap: React.FC<MetroMapProps> = ({
     }
     const tripId = selectedTripId || selectedTrainStore.getSelectedTripId();
     const trainId = selectedTrainStore.getSelectedTrainId();
-    const all = trains.length > 0 ? trains : positionEngine.getActiveTrains();
-    if (tripId) {
-      const match = all.find((t) => t.tripId === tripId);
-      if (match) return match;
-    }
-    if (trainId) {
-      const match = all.find((t) => t.trainId === trainId);
-      if (match) return match;
-    }
-    return null;
-  }, [selectedTripId, trains]);
+    if (!tripId && !trainId) return null;
+    return positionEngine.getInterpolatedTrain(tripId || trainId || '');
+  }, [selectedTripId]);
   const [allLines, setAllLines] = useState(getAllLines(settingsService.isDark()));
   const [settings, setSettings] = useState<AppSettings>(settingsService.getSettings());
   const [isDark, setIsDark] = useState<boolean>(settingsService.isDark());
@@ -109,6 +107,7 @@ export const MetroMap: React.FC<MetroMapProps> = ({
     });
 
     return () => {
+      userLocationService.stopTracking();
       unsubLoc();
       unsubAlerts();
       unsubLines();
@@ -145,6 +144,10 @@ export const MetroMap: React.FC<MetroMapProps> = ({
       minZoom: 10,
       maxZoom: 18,
       zoomControl: false,
+      zoomAnimation: true,
+      fadeAnimation: true,
+      markerZoomAnimation: true,
+      zoomAnimationThreshold: 4,
     });
 
     map.on('zoomstart', () => {
@@ -171,7 +174,12 @@ export const MetroMap: React.FC<MetroMapProps> = ({
       subdomains: config.subdomains,
       maxZoom: 19,
       className: config.className,
+      updateWhenZooming: false, // CRITICAL: Never clear tiles mid-zoom; scale existing tiles
+      updateWhenIdle: false, // Keep continuous rendering during panning
+      keepBuffer: 12, // Generous tile buffer prevents premature tile eviction during zoom
     }).addTo(map);
+
+    tileLayerRef.current.bringToBack();
 
     mapInstanceRef.current = map;
 
@@ -182,25 +190,41 @@ export const MetroMap: React.FC<MetroMapProps> = ({
     };
   }, []);
 
-  // Update Tile Layer on Theme Change (Light Mode / Dark Mode / System)
+  // Update Tile Layer on Theme Change (Light Mode / Dark Mode / System) - In-place update without destroying layer
   useEffect(() => {
     const map = mapInstanceRef.current;
     if (!map) return;
 
+    const isDark = settingsService.isDark();
+
+    // IN-PLACE CLASS UPDATE: Do NOT destroy the TileLayer instance on theme change!
+    // Simply update the container className so existing tiles cross-fade their CSS filter in place.
     if (tileLayerRef.current) {
-      tileLayerRef.current.remove();
-      tileLayerRef.current = null;
+      const container = tileLayerRef.current.getContainer();
+      if (container) {
+        if (isDark) {
+          L.DomUtil.removeClass(container, 'light-map-tiles');
+          L.DomUtil.addClass(container, 'dark-map-tiles');
+        } else {
+          L.DomUtil.removeClass(container, 'dark-map-tiles');
+          L.DomUtil.addClass(container, 'light-map-tiles');
+        }
+      }
+      return;
     }
 
-    const isDark = settingsService.isDark();
     const config = getTileConfig(isDark);
-
     tileLayerRef.current = L.tileLayer(config.url, {
       attribution: config.attribution,
       subdomains: config.subdomains,
       maxZoom: 19,
       className: config.className,
+      updateWhenZooming: false,
+      updateWhenIdle: false,
+      keepBuffer: 12,
     }).addTo(map);
+
+    tileLayerRef.current.bringToBack();
   }, [settings.theme, getTileConfig]);
 
 
@@ -349,23 +373,34 @@ export const MetroMap: React.FC<MetroMapProps> = ({
   }, [selectedLineFilter, maintenanceZones, settings.showMaintenanceOverlay, settings.theme]);
 
   // Draw Station Markers (Labels always visible for Termini & Interchanges; Visible on all stations when zoomed in)
+  // PERSISTENT POOL: Markers are never destroyed/rebuilt on zoom; only icons update if visual state changes
   useEffect(() => {
     const map = mapInstanceRef.current;
     if (!map) return;
-
-    // Clear previous station markers
-    Object.values(stationMarkersRef.current).forEach((m: L.Marker) => {
-      m.remove();
-    });
-    stationMarkersRef.current = {};
 
     const isDark = settingsService.isDark();
     // When map is zoomed in (zoom >= 13.5), all stations show their labels
     const isZoomedIn = currentZoom >= 13.5;
 
+    // Determine active stations based on current line filter
+    const activeStationIds = new Set<string>();
     Object.values(STATIONS).forEach((station) => {
-      // Check if station belongs to current filter
-      if (selectedLineFilter !== 'all' && !station.lines.includes(selectedLineFilter)) {
+      if (selectedLineFilter === 'all' || station.lines.includes(selectedLineFilter)) {
+        activeStationIds.add(station.id);
+      }
+    });
+
+    // Remove only stations that are filtered out
+    Object.keys(stationMarkersRef.current).forEach((id) => {
+      if (!activeStationIds.has(id)) {
+        stationMarkersRef.current[id].remove();
+        delete stationMarkersRef.current[id];
+        delete stationMarkerMetaRef.current[id];
+      }
+    });
+
+    Object.values(STATIONS).forEach((station) => {
+      if (!activeStationIds.has(station.id)) {
         return;
       }
 
@@ -381,6 +416,16 @@ export const MetroMap: React.FC<MetroMapProps> = ({
 
       const primaryLineColor = getLineColor(station.lines[0] || 'purple', isDark);
       const cleanName = station.name.split(' (')[0];
+
+      // Meta key captures all visual dependencies
+      const metaKey = `${cleanName}_${showLabel}_${isSelected}_${isDark}_${primaryLineColor}_${isMajestic}_${isInterchange}_${isTerminus}`;
+      const zIndex = isMajestic ? 1500 : isInterchange ? 1400 : isTerminus ? 1300 : isSelected ? 1600 : 800;
+
+      const existingMarker = stationMarkersRef.current[station.id];
+      if (existingMarker && stationMarkerMetaRef.current[station.id] === metaKey) {
+        // Marker visual state has NOT changed: keep marker completely untouched
+        return;
+      }
 
       let markerHtml = '';
       let iconSize: [number, number] = [40, 30];
@@ -482,16 +527,24 @@ export const MetroMap: React.FC<MetroMapProps> = ({
         iconAnchor,
       });
 
-      const marker = L.marker([station.lat, station.lon], {
-        icon,
-        zIndexOffset: isMajestic ? 1500 : isInterchange ? 1400 : isTerminus ? 1300 : isSelected ? 1600 : 800,
-      }).addTo(map);
+      if (existingMarker) {
+        // Only update icon & zIndex on existing marker without removing from map
+        existingMarker.setIcon(icon);
+        existingMarker.setZIndexOffset(zIndex);
+        stationMarkerMetaRef.current[station.id] = metaKey;
+      } else {
+        const marker = L.marker([station.lat, station.lon], {
+          icon,
+          zIndexOffset: zIndex,
+        }).addTo(map);
 
-      marker.on('click', () => {
-        onSelectStation(station.id);
-      });
+        marker.on('click', () => {
+          onSelectStation(station.id);
+        });
 
-      stationMarkersRef.current[station.id] = marker;
+        stationMarkersRef.current[station.id] = marker;
+        stationMarkerMetaRef.current[station.id] = metaKey;
+      }
     });
 
   }, [selectedLineFilter, selectedStationId, focusedStation, onSelectStation, settings.theme, currentZoom, terminiIds, interchangeIds]);
@@ -499,15 +552,12 @@ export const MetroMap: React.FC<MetroMapProps> = ({
 
   // Subscribe to selected train changes from Plan Nav or external triggers
   useEffect(() => {
-    const unsub = selectedTrainStore.subscribe(() => {
+    const handleTrainSelection = () => {
       const tripId = selectedTrainStore.getSelectedTripId();
       const trainId = selectedTrainStore.getSelectedTrainId();
       if (tripId || trainId) {
         if (tripId) setSelectedTripId(tripId);
-        const activeTrains = positionEngine.getActiveTrains();
-        const activeTrain = activeTrains.find(
-          (t) => (tripId && t.tripId === tripId) || (trainId && t.trainId === trainId)
-        );
+        const activeTrain = positionEngine.getInterpolatedTrain(tripId || trainId || '');
         if (activeTrain && mapInstanceRef.current) {
           if (!tripId) setSelectedTripId(activeTrain.tripId);
           mapInstanceRef.current.flyTo(
@@ -517,7 +567,12 @@ export const MetroMap: React.FC<MetroMapProps> = ({
           );
         }
       }
-    });
+    };
+
+    // Run immediately on mount in case selection was set prior to tab switch
+    handleTrainSelection();
+
+    const unsub = selectedTrainStore.subscribe(handleTrainSelection);
     return unsub;
   }, []);
 
@@ -574,13 +629,12 @@ export const MetroMap: React.FC<MetroMapProps> = ({
         ${
           isSelected
             ? `
-              <!-- High-Visibility Concentric Pulsing Radar Aura in Flame Orange (#FF5722) -->
-              <span class="absolute w-16 h-16 rounded-full bg-[#FF5722]/40 animate-ping pointer-events-none"></span>
-              <span class="absolute w-12 h-12 rounded-full bg-[#FF5722]/35 animate-pulse pointer-events-none"></span>
+              <!-- Dedicated Continuous Hardware-Accelerated Breathing Halo in Flame Orange -->
+              <div class="tracked-train-halo"></div>
               
               <!-- Floating Tracked Train Badge in Flame Orange -->
-              <span class="absolute -top-6 z-40 px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-[#FF5722] text-white shadow-[0_0_18px_rgba(255,87,34,1)] border-2 border-white flex items-center gap-1.5 whitespace-nowrap animate-bounce">
-                <span class="w-1.5 h-1.5 rounded-full bg-white animate-ping"></span>
+              <span class="absolute -top-6 z-40 px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-[#FF5722] text-white tracked-train-badge border-2 border-white flex items-center gap-1.5 whitespace-nowrap">
+                <span class="w-1.5 h-1.5 rounded-full bg-white animate-pulse"></span>
                 ${isPlanSelected ? `TRACKING • ${train.trainId}` : `TRAIN ${train.trainId}`}
               </span>
             `
@@ -622,20 +676,54 @@ export const MetroMap: React.FC<MetroMapProps> = ({
     let animationFrameId: number;
 
     const updateTrainsLoop = (currentTime: number) => {
+      // If page or app is hidden, suspend the loop to prevent device heating and battery drain
+      if (typeof document !== 'undefined' && document.hidden) {
+        return;
+      }
+
       const activeTrains = positionEngine.getActiveTrains();
 
-      // Throttle React state update so React doesn't re-render 60 times a second
-      if (currentTime - lastStateSyncTimeRef.current > 800) {
+      // Throttle React state update so React doesn't re-render heavily (DOM markers & HUD update in-place)
+      if (currentTime - lastStateSyncTimeRef.current > 4000) {
         lastStateSyncTimeRef.current = currentTime;
         setTrains(activeTrains);
+      }
+
+      const isPlanTracking = selectedTrainStore.getSource() === 'plan';
+      const curSelectedTrip = isPlanTracking ? (selectedTripId || selectedTrainStore.getSelectedTripId()) : null;
+      const curSelectedTrain = isPlanTracking ? selectedTrainStore.getSelectedTrainId() : null;
+
+      // Real-time In-Place HUD Synchronization: update text fields directly with zero latency and zero remount
+      if (curSelectedTrip || curSelectedTrain) {
+        const tracked = activeTrains.find(
+          (t) => (curSelectedTrip && t.tripId === curSelectedTrip) || (curSelectedTrain && t.trainId === curSelectedTrain)
+        );
+        if (tracked) {
+          if (trackedHudTrainIdRef.current && trackedHudTrainIdRef.current.textContent !== tracked.trainId) {
+            trackedHudTrainIdRef.current.textContent = tracked.trainId;
+          }
+          if (trackedHudStatusRef.current) {
+            const statusText = tracked.status === 'at_station'
+              ? `At ${STATIONS[tracked.currentStationId]?.name || tracked.currentStationId}`
+              : tracked.status === 'approaching'
+              ? `Approaching ${STATIONS[tracked.nextStationId]?.name || tracked.nextStationId}`
+              : `En route to ${STATIONS[tracked.nextStationId]?.name || tracked.nextStationId}`;
+            if (trackedHudStatusRef.current.textContent !== statusText) {
+              trackedHudStatusRef.current.textContent = statusText;
+            }
+          }
+          if (trackedHudSpeedRef.current) {
+            const speedText = `• ${Math.round(tracked.speedKmph || 0)} km/h`;
+            if (trackedHudSpeedRef.current.textContent !== speedText) {
+              trackedHudSpeedRef.current.textContent = speedText;
+            }
+          }
+        }
       }
 
       const map = mapInstanceRef.current;
       if (map) {
         const visibleTripIds = new Set<string>();
-        const isPlanTracking = selectedTrainStore.getSource() === 'plan';
-        const curSelectedTrip = isPlanTracking ? (selectedTripId || selectedTrainStore.getSelectedTripId()) : null;
-        const curSelectedTrain = isPlanTracking ? selectedTrainStore.getSelectedTrainId() : null;
 
         activeTrains.forEach((train) => {
           if (selectedLineFilter !== 'all' && train.lineId !== selectedLineFilter) {
@@ -709,8 +797,22 @@ export const MetroMap: React.FC<MetroMapProps> = ({
 
     animationFrameId = requestAnimationFrame(updateTrainsLoop);
 
+    const handleVisibilityChange = () => {
+      if (typeof document !== 'undefined' && !document.hidden) {
+        cancelAnimationFrame(animationFrameId);
+        animationFrameId = requestAnimationFrame(updateTrainsLoop);
+      }
+    };
+
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', handleVisibilityChange);
+    }
+
     return () => {
       cancelAnimationFrame(animationFrameId);
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', handleVisibilityChange);
+      }
     };
   }, [selectedLineFilter, selectedTripId, settings.showCrowdsourceRadar, settings.theme]);
 
@@ -1204,7 +1306,7 @@ export const MetroMap: React.FC<MetroMapProps> = ({
       {selectedTrain && (
         <div
           id="tracked-train-floating-hud"
-          className="fixed bottom-22 left-4 right-4 max-w-md mx-auto z-30 animate-in slide-in-from-bottom-5 duration-300 pointer-events-auto"
+          className="fixed bottom-22 left-4 right-4 max-w-md mx-auto z-30 pointer-events-auto transition-all duration-300"
         >
           <div className="bg-slate-900/90 backdrop-blur-xl border-2 border-[#FF5722] rounded-2xl p-3.5 shadow-[0_10px_35px_rgba(255,87,34,0.35)] text-white flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
@@ -1214,22 +1316,26 @@ export const MetroMap: React.FC<MetroMapProps> = ({
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5">
                   <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-[#FF5722] text-white tracking-wider flex items-center gap-1">
-                    <span className="w-1.5 h-1.5 rounded-full bg-white animate-ping"></span>
+                    <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse"></span>
                     TRACKING
                   </span>
-                  <span className="font-extrabold text-sm truncate">{selectedTrain.trainId}</span>
+                  <span ref={trackedHudTrainIdRef} className="font-extrabold text-sm truncate">{selectedTrain.trainId}</span>
                 </div>
                 <div className="text-xs text-slate-300 truncate mt-0.5 flex items-center gap-1.5">
                   <span
                     className="inline-block w-2 h-2 rounded-full shrink-0"
                     style={{ backgroundColor: LINES_CONFIG[selectedTrain.lineId]?.color || '#a855f7' }}
                   />
-                  <span>
+                  <span ref={trackedHudStatusRef}>
                     {selectedTrain.status === 'at_station'
                       ? `At ${STATIONS[selectedTrain.currentStationId]?.name || selectedTrain.currentStationId}`
-                      : `Approaching ${STATIONS[selectedTrain.nextStationId]?.name || selectedTrain.nextStationId}`}
+                      : selectedTrain.status === 'approaching'
+                      ? `Approaching ${STATIONS[selectedTrain.nextStationId]?.name || selectedTrain.nextStationId}`
+                      : `En route to ${STATIONS[selectedTrain.nextStationId]?.name || selectedTrain.nextStationId}`}
                   </span>
-                  <span className="text-slate-400 font-mono text-[11px]">• {Math.round(selectedTrain.speed)} km/h</span>
+                  <span ref={trackedHudSpeedRef} className="text-slate-400 font-mono text-[11px]">
+                    • {Math.round(selectedTrain.speedKmph || 0)} km/h
+                  </span>
                 </div>
               </div>
             </div>
@@ -1237,9 +1343,10 @@ export const MetroMap: React.FC<MetroMapProps> = ({
             <div className="flex items-center gap-1.5 shrink-0">
               <button
                 onClick={() => {
-                  if (mapInstanceRef.current) {
+                  const cur = positionEngine.getInterpolatedTrain(selectedTrain.tripId || selectedTrain.trainId) || selectedTrain;
+                  if (mapInstanceRef.current && cur) {
                     mapInstanceRef.current.flyTo(
-                      [selectedTrain.lat, selectedTrain.lon],
+                      [cur.lat, cur.lon],
                       Math.max(mapInstanceRef.current.getZoom(), 15),
                       { animate: true, duration: 0.8 }
                     );
@@ -1251,7 +1358,11 @@ export const MetroMap: React.FC<MetroMapProps> = ({
                 <Crosshair className="w-4 h-4" />
               </button>
               <button
-                onClick={() => setShowDetailModal(true)}
+                onClick={() => {
+                  const cur = positionEngine.getInterpolatedTrain(selectedTrain.tripId || selectedTrain.trainId) || selectedTrain;
+                  setModalTrain(cur);
+                  setShowDetailModal(true);
+                }}
                 title="View Full Train Details"
                 className="px-2.5 py-2 rounded-xl bg-[#FF5722] hover:bg-[#F4511E] text-white text-xs font-bold transition active:scale-95 cursor-pointer flex items-center gap-1"
               >
