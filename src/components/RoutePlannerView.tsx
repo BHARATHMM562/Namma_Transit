@@ -641,8 +641,8 @@ export const RoutePlannerView: React.FC<RoutePlannerViewProps> = ({
                       className={`relative rounded-2xl p-4 transition-all cursor-pointer border backdrop-blur-md overflow-hidden ${
                         isSelected
                           ? isDark
-                            ? 'bg-gradient-to-br from-[#FF5722]/20 via-slate-900/90 to-slate-900/90 border-[#FF5722] shadow-xl shadow-[#FF5722]/25 ring-2 ring-[#FF5722] scale-[1.02]'
-                            : 'bg-orange-50/90 border-[#FF5722] shadow-md ring-2 ring-[#FF5722] scale-[1.02]'
+                            ? 'bg-gradient-to-br from-[#8B4513]/20 via-slate-900/90 to-slate-900/90 border-[#8B4513] shadow-xl shadow-[#8B4513]/25 ring-2 ring-[#8B4513] scale-[1.02]'
+                            : 'bg-amber-50/90 border-[#8B4513] shadow-md ring-2 ring-[#8B4513] scale-[1.02]'
                           : isDark
                           ? 'bg-slate-900/50 border-white/10 hover:border-white/20 hover:bg-slate-900/70'
                           : 'bg-white border-slate-200 hover:border-orange-200 shadow-xs'
@@ -666,8 +666,8 @@ export const RoutePlannerView: React.FC<RoutePlannerViewProps> = ({
                             {train.lineName}
                           </span>
                           {isSelected && (
-                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-[#FF5722] text-white shadow-xs animate-pulse">
-                              <span className="w-1 h-1 rounded-full bg-white animate-ping"></span>
+                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-[#8B4513] text-white shadow-xs">
+                              <span className="w-1 h-1 rounded-full bg-white"></span>
                               Highlighted
                             </span>
                           )}
@@ -757,8 +757,8 @@ export const RoutePlannerView: React.FC<RoutePlannerViewProps> = ({
                         <span className="font-mono text-xs font-bold text-slate-300 bg-slate-800/80 px-2 py-0.5 rounded-md border border-white/10">
                           Train {activeTrain.trainId}
                         </span>
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-[#FF5722] text-white flex items-center gap-1">
-                          <span className="w-1.5 h-1.5 rounded-full bg-white animate-ping"></span>
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-[#8B4513] text-white flex items-center gap-1">
+                          <span className="w-1.5 h-1.5 rounded-full bg-white"></span>
                           Highlighted on Map
                         </span>
                       </div>
@@ -775,7 +775,7 @@ export const RoutePlannerView: React.FC<RoutePlannerViewProps> = ({
                             selectedTrainStore.setSelectedTrip(activeTrain.tripId, 'plan', activeTrain.trainId);
                             onSwitchToMap();
                           }}
-                          className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#FF5722] hover:bg-[#F4511E] text-white text-xs font-black uppercase tracking-wider transition-all shadow-md shadow-[#FF5722]/30 active:scale-95 cursor-pointer"
+                          className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#8B4513] hover:bg-[#6E360E] text-white text-xs font-black uppercase tracking-wider transition-all shadow-md shadow-[#8B4513]/30 active:scale-95 cursor-pointer"
                         >
                           <MapPin className="w-3.5 h-3.5" />
                           <span>Track on Map</span>
@@ -925,14 +925,14 @@ export const RoutePlannerView: React.FC<RoutePlannerViewProps> = ({
                                 <tr
                                   key={`table_${train.tripId}`}
                                   className={`transition-colors hover:bg-slate-800/40 ${
-                                    isSelected ? 'bg-[#FF5722]/15 font-bold text-white border-l-4 border-[#FF5722]' : ''
+                                    isSelected ? 'bg-[#8B4513]/15 font-bold text-white border-l-4 border-[#8B4513]' : ''
                                   }`}
                                 >
                                   <td className="py-2.5 px-3 font-mono text-purple-300">
                                     <div className="flex items-center gap-1.5">
                                       <span>{train.trainId}</span>
                                       {isSelected && (
-                                        <span className="w-1.5 h-1.5 rounded-full bg-[#FF5722] animate-ping" />
+                                        <span className="w-1.5 h-1.5 rounded-full bg-[#8B4513]" />
                                       )}
                                     </div>
                                   </td>
@@ -962,13 +962,13 @@ export const RoutePlannerView: React.FC<RoutePlannerViewProps> = ({
                                         }}
                                         className={`px-2.5 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer flex items-center gap-1 ${
                                           isSelected
-                                            ? 'bg-[#FF5722] text-white shadow-xs'
+                                            ? 'bg-[#8B4513] text-white shadow-xs'
                                             : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
                                         }`}
                                       >
                                         {isSelected ? (
                                           <>
-                                            <span className="w-1.5 h-1.5 rounded-full bg-white animate-ping"></span>
+                                            <span className="w-1.5 h-1.5 rounded-full bg-white"></span>
                                             Active
                                           </>
                                         ) : (
@@ -982,7 +982,7 @@ export const RoutePlannerView: React.FC<RoutePlannerViewProps> = ({
                                             onSwitchToMap();
                                           }}
                                           title="Track on Map"
-                                          className="px-2 py-1 rounded-lg bg-[#FF5722]/20 hover:bg-[#FF5722]/30 text-[#FF5722] border border-[#FF5722]/40 text-[10px] font-black uppercase transition-all cursor-pointer flex items-center gap-0.5"
+                                          className="px-2 py-1 rounded-lg bg-[#8B4513]/20 hover:bg-[#8B4513]/30 text-[#8B4513] border border-[#8B4513]/40 text-[10px] font-black uppercase transition-all cursor-pointer flex items-center gap-0.5"
                                         >
                                           <MapPin className="w-3 h-3" />
                                           Map

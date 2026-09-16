@@ -222,10 +222,10 @@ class TimingsService {
       lastTrainInterchange: `${this.formatMinsTo12(lastInterchangeMins)} (${Math.floor(lastInterchangeMins / 60)}:${String(lastInterchangeMins % 60).padStart(2, '0')})`,
     };
 
-    // Headways
-    let peakHeadway = isSunday ? '8 - 10 mins' : isSaturday ? '5 - 6 mins' : lineId === 'purple' ? '3.5 mins' : lineId === 'green' ? '4.5 mins' : '6 mins';
-    let nonPeakHeadway = isSunday ? '8 - 10 mins' : isSaturday ? '8 - 10 mins' : lineId === 'purple' ? '5 - 6 mins' : lineId === 'green' ? '7 - 8 mins' : '8 - 10 mins';
-    let nightHeadway = '12 - 15 mins';
+    // Headways based on official BMRCL timetable data
+    let peakHeadway = isSunday ? '8 - 10 mins' : isSaturday ? '6 - 7 mins' : lineId === 'purple' ? '3.5 - 4.5 mins' : lineId === 'green' ? '4.5 mins' : '6 mins';
+    let nonPeakHeadway = isSunday ? '8 - 10 mins' : isSaturday ? '8 - 10 mins' : lineId === 'purple' ? '8 - 10 mins' : lineId === 'green' ? '8.5 - 10 mins' : '10 mins';
+    let nightHeadway = '15 mins (22:01–23:30)';
 
     const serviceWindowText = `${this.formatMinsTo12(firstOriginMins)} - 11:35 PM`;
 
@@ -327,8 +327,8 @@ class TimingsService {
       const firstTrainDir2 = formatCalculatedTime(baseStartHour, offsetMinutesFromEnd);
       const lastTrainDir2 = formatCalculatedTime(baseEndHour, offsetMinutesFromEnd);
 
-      const peakFreq = isSunday ? '8 - 10m' : lineId === 'purple' ? '3.5m' : lineId === 'green' ? '4.5m' : '6m';
-      const nonPeakFreq = isSunday ? '10m' : lineId === 'purple' ? '5 - 6m' : lineId === 'green' ? '7 - 8m' : '8m';
+      const peakFreq = isSunday ? '8 - 10m' : lineId === 'purple' ? '3.5 - 4.5m' : lineId === 'green' ? '4.5m' : '6m';
+      const nonPeakFreq = isSunday ? '10m' : lineId === 'purple' ? '8 - 10m' : lineId === 'green' ? '8.5 - 10m' : '10m';
 
       directions.push({
         lineId,

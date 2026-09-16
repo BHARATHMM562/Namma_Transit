@@ -112,7 +112,7 @@ export const TrainDetailModal: React.FC<TrainDetailModalProps> = ({ train, onClo
             className={`p-3.5 rounded-2xl border flex items-center justify-between transition-all ${
               train.isRiderVerifiedExact && train.crowdsourcedRiderCount > 0
                 ? 'bg-emerald-950/40 border-emerald-500/50 shadow-[0_0_15px_rgba(16,185,129,0.2)]'
-                : train.source === 'live'
+                : train.source === 'gtfs_rt' || train.source === 'live'
                 ? 'bg-slate-800/70 border-emerald-500/30'
                 : 'bg-slate-800/70 border-white/10'
             }`}
@@ -122,7 +122,7 @@ export const TrainDetailModal: React.FC<TrainDetailModalProps> = ({ train, onClo
                 className={`w-3.5 h-3.5 rounded-full shrink-0 ${
                   train.isRiderVerifiedExact && train.crowdsourcedRiderCount > 0
                     ? 'bg-emerald-400 animate-ping shadow-[0_0_8px_#34d399]'
-                    : train.source === 'live'
+                    : train.source === 'gtfs_rt' || train.source === 'live'
                     ? 'bg-emerald-400 animate-ping'
                     : 'bg-purple-400'
                 }`}
@@ -136,11 +136,11 @@ export const TrainDetailModal: React.FC<TrainDetailModalProps> = ({ train, onClo
                         Exact GPS
                       </span>
                     </>
-                  ) : train.source === 'live' ? (
+                  ) : train.source === 'gtfs_rt' || train.source === 'live' ? (
                     <>
                       <span>Live Telemetry Active</span>
                       <span className="px-1.5 py-0.5 text-[10px] bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 rounded font-semibold">
-                        Live
+                        Live RT
                       </span>
                     </>
                   ) : (
@@ -157,8 +157,8 @@ export const TrainDetailModal: React.FC<TrainDetailModalProps> = ({ train, onClo
                     ? `Position calibrated from ${train.crowdsourcedRiderCount} passenger${
                         train.crowdsourcedRiderCount > 1 ? 's' : ''
                       } on board this rake`
-                    : train.source === 'live'
-                    ? 'Live tracking corroborated with real-time stream'
+                    : train.source === 'gtfs_rt' || train.source === 'live'
+                    ? 'Live tracking corroborated with GTFS real-time stream'
                     : 'Interpolated along line polyline via GTFS timetable'}
                 </div>
               </div>

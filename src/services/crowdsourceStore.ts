@@ -46,7 +46,20 @@ class CrowdsourceStore {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) {
-        this.activeRide = JSON.parse(saved);
+        const parsed: ActiveUserRide = JSON.parse(saved);
+        const TWO_HOURS_MS = 2 * 60 * 60 * 1000;
+        if (parsed.joinedAt && Date.now() - parsed.joinedAt < TWO_HOURS_MS && parsed.isRiding) {
+          this.activeRide = parsed;
+        } else {
+          this.activeRide = {
+            isRiding: false,
+            tripId: null,
+            lineId: null,
+            joinedAt: null,
+            simulatedGps: false,
+          };
+          localStorage.removeItem(STORAGE_KEY);
+        }
       }
     } catch {
       // Ignore
@@ -90,6 +103,21 @@ class CrowdsourceStore {
   }
 
   public getActiveRide(): ActiveUserRide {
+    const TWO_HOURS_MS = 2 * 60 * 60 * 1000;
+    if (this.activeRide.isRiding && this.activeRide.joinedAt && Date.now() - this.activeRide.joinedAt >= TWO_HOURS_MS) {
+      this.activeRide = {
+        isRiding: false,
+        tripId: null,
+        lineId: null,
+        joinedAt: null,
+        simulatedGps: false,
+      };
+      try {
+        localStorage.removeItem(STORAGE_KEY);
+      } catch {
+        // Ignore
+      }
+    }
     return { ...this.activeRide };
   }
 

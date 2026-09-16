@@ -8,6 +8,7 @@ import { gtfsRealtimeService } from './gtfsRealtimeService';
 import { gtfsHybridMatcher } from './gtfsHybridMatcher';
 import { liveAlertsService } from './liveAlertsService';
 import { gtfsScheduleService } from './gtfsScheduleService';
+import { getScheduledHeadway } from '../config/timetableFrequencies.config';
 
 export interface ActiveTripSpec {
   tripId: string;
@@ -262,11 +263,17 @@ class PositionEngine {
       }
       const polyline = polylineMap[train.lineId];
 
-      // Check crowdsourced reports
+      // Check crowdsourced reports strictly for THIS trip
       const recentReports = crowdsourceStore.getRecentReportsForTrip(train.tripId, 120000);
       riderCount = recentReports.length;
 
-      if (activeRide && activeRide.lineId === train.lineId) {
+      // Only count active ride if the user has opted-in, is currently riding, and matches THIS specific trip
+      if (
+        activeRide &&
+        activeRide.isRiding &&
+        activeRide.tripId === train.tripId &&
+        activeRide.lineId === train.lineId
+      ) {
         const userState = userLocationService.getState();
         if (userState.coords) {
           const dist = computeDistanceMeters(
@@ -288,7 +295,7 @@ class PositionEngine {
       let hasLiveFetch = false;
 
       if (recentReports.length > 0) {
-        source = 'live';
+        source = 'rider_gps';
         isRiderVerifiedExact = true;
         hasLiveFetch = true;
         let sumLat = 0;
@@ -303,13 +310,33 @@ class PositionEngine {
         targetLat = sumLat / recentReports.length;
         targetLon = sumLon / recentReports.length;
         if (sumSpeed > 0) speedKmph = Math.round(sumSpeed / recentReports.length);
+      } else if (
+        activeRide &&
+        activeRide.isRiding &&
+        activeRide.tripId === train.tripId &&
+        riderCount > 0
+      ) {
+        source = 'rider_gps';
+        isRiderVerifiedExact = true;
+        hasLiveFetch = true;
+        const userState = userLocationService.getState();
+        if (userState.coords) {
+          const snapped = snapToPolyline(userState.coords.lat, userState.coords.lon, polyline);
+          targetLat = snapped.lat;
+          targetLon = snapped.lon;
+          if (userState.coords.speedKmph) speedKmph = userState.coords.speedKmph;
+        }
       } else if (rtVehicle) {
-        source = 'live';
+        source = 'gtfs_rt';
+        isRiderVerifiedExact = false;
         hasLiveFetch = true;
         const snapped = snapToPolyline(rtVehicle.lat, rtVehicle.lon, polyline);
         targetLat = snapped.lat;
         targetLon = snapped.lon;
         if (rtVehicle.speedKmph) speedKmph = rtVehicle.speedKmph;
+      } else {
+        source = 'estimated';
+        isRiderVerifiedExact = false;
       }
 
       // Continuous dead-reckoning and smoothing between fetches:
@@ -532,7 +559,9 @@ class PositionEngine {
 
       etas.sort((a, b) => a - b);
 
-      const headway = line ? line.headwaysMinutes.peak : 4;
+      const now = new Date(Date.now() + this.simulatedTimeOffset);
+      const curMins = now.getHours() * 60 + now.getMinutes();
+      const headway = getScheduledHeadway(platform.lineId, curMins, now, isForward ? 'forward' : 'backward');
       let nextArrivalMinutes = 0;
       let subsequentArrivalMinutes = 0;
       let delaySeconds = 0;

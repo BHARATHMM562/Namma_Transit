@@ -6,6 +6,7 @@ import {
 } from '../types';
 import { LINES_CONFIG, getOperationalLines } from '../config/lines.config';
 import { STATIONS } from '../data/gtfsData';
+import { gtfsScheduleService } from './gtfsScheduleService';
 
 /**
  * GTFS REALTIME STREAM SERVICE (IUDX / BMRCL GTFS-RT)
@@ -161,119 +162,105 @@ class GTFSRealtimeService {
   }
 
   /**
-   * Generates realistic GTFS-RT TripUpdates & VehiclePositions from BMRCL fleet specs
+   * Generates realistic GTFS-RT TripUpdates & VehiclePositions with smooth continuous motion
    */
   private generateLiveRealtimeSnapshot() {
-    const operationalLines = getOperationalLines();
     const now = Date.now();
+    const activeTrains = gtfsScheduleService.getActiveTrainPositions(now);
 
-    operationalLines.forEach((line) => {
-      const lineStations = line.stations;
-      const count = lineStations.length;
-      if (count < 2) return;
+    this.tripUpdates.clear();
+    this.vehiclePositions.clear();
 
-      const trainsPerDirection = 5;
-      const prefix = line.id.length >= 2 ? line.id.substring(0, 2).toUpperCase() : 'TR';
-
-      // Forward Trips
-      for (let i = 0; i < trainsPerDirection; i++) {
-        const tripId = `${line.id}_fwd_${i + 1}`;
-        const trainId = `${prefix}-${101 + i * 2}`;
-
-        // Delay: Slight realistic delay on some trains (+30s to +150s), on-time on others
-        let delaySeconds = this.customDelays.get(tripId) ?? 0;
-        if (!this.customDelays.has(tripId)) {
-          if (i === 1) delaySeconds = 120; // 2 min delay on PR-103
-          else if (i === 3) delaySeconds = 60; // 1 min delay
-          else delaySeconds = 0; // On time
-        }
-
-        const stopUpdates = lineStations.map((stnId, idx) => ({
-          stopId: stnId,
-          stopSequence: idx + 1,
-          arrivalDelaySeconds: delaySeconds,
-          departureDelaySeconds: delaySeconds,
-          scheduleRelationship: 'SCHEDULED' as const,
-        }));
-
-        this.tripUpdates.set(tripId, {
-          tripId,
-          routeId: line.gtfsRouteId,
-          vehicleId: trainId,
-          timestamp: now,
-          delaySeconds,
-          stopTimeUpdates: stopUpdates,
-        });
-
-        // Vehicle Position
-        const curIdx = (Math.floor(now / 90000) + i * 4) % count;
-        const curStn = STATIONS[lineStations[curIdx]];
-        if (curStn) {
-          this.vehiclePositions.set(tripId, {
-            tripId,
-            vehicleId: trainId,
-            routeId: line.gtfsRouteId,
-            lat: curStn.lat + (Math.random() - 0.5) * 0.001,
-            lon: curStn.lon + (Math.random() - 0.5) * 0.001,
-            bearing: 90,
-            speedKmph: 42,
-            currentStatus: 'IN_TRANSIT_TO',
-            currentStopId: curStn.id,
-            currentStopSequence: curIdx + 1,
-            occupancy: (['moderate', 'crowded', 'low', 'moderate'][i % 4]) as any,
-            timestamp: now,
-          });
-        }
-      }
-
-      // Backward Trips
-      for (let i = 0; i < trainsPerDirection; i++) {
-        const tripId = `${line.id}_bwd_${i + 1}`;
-        const trainId = `${prefix}-${202 + i * 2}`;
-
-        let delaySeconds = this.customDelays.get(tripId) ?? 0;
-        if (!this.customDelays.has(tripId)) {
-          if (i === 2) delaySeconds = 90; // 1.5m delay
+    if (activeTrains.length > 0) {
+      activeTrains.forEach((train, idx) => {
+        let delaySeconds = this.customDelays.get(train.tripId) ?? 0;
+        if (!this.customDelays.has(train.tripId)) {
+          if (idx % 7 === 1) delaySeconds = 120;
+          else if (idx % 7 === 4) delaySeconds = 60;
           else delaySeconds = 0;
         }
 
-        const stopUpdates = [...lineStations].reverse().map((stnId, idx) => ({
+        const line = LINES_CONFIG[train.lineId];
+        const lineStations = line ? line.stations : [];
+        const stopUpdates = lineStations.map((stnId, sIdx) => ({
           stopId: stnId,
-          stopSequence: idx + 1,
+          stopSequence: sIdx + 1,
           arrivalDelaySeconds: delaySeconds,
           departureDelaySeconds: delaySeconds,
           scheduleRelationship: 'SCHEDULED' as const,
         }));
 
-        this.tripUpdates.set(tripId, {
-          tripId,
-          routeId: line.gtfsRouteId,
-          vehicleId: trainId,
+        this.tripUpdates.set(train.tripId, {
+          tripId: train.tripId,
+          routeId: line?.gtfsRouteId || train.lineId,
+          vehicleId: train.trainId,
           timestamp: now,
           delaySeconds,
           stopTimeUpdates: stopUpdates,
         });
 
-        const curIdx = (Math.floor(now / 90000) + i * 3) % count;
-        const curStn = STATIONS[lineStations[count - 1 - curIdx]];
-        if (curStn) {
-          this.vehiclePositions.set(tripId, {
-            tripId,
-            vehicleId: trainId,
-            routeId: line.gtfsRouteId,
-            lat: curStn.lat + (Math.random() - 0.5) * 0.001,
-            lon: curStn.lon + (Math.random() - 0.5) * 0.001,
-            bearing: 270,
-            speedKmph: 40,
-            currentStatus: 'IN_TRANSIT_TO',
-            currentStopId: curStn.id,
-            currentStopSequence: curIdx + 1,
-            occupancy: (['low', 'moderate', 'moderate', 'crowded'][i % 4]) as any,
-            timestamp: now,
-          });
+        this.vehiclePositions.set(train.tripId, {
+          tripId: train.tripId,
+          vehicleId: train.trainId,
+          routeId: line?.gtfsRouteId || train.lineId,
+          lat: train.lat,
+          lon: train.lon,
+          bearing: train.bearing,
+          speedKmph: train.speedKmph,
+          currentStatus: train.status === 'at_station' ? 'STOPPED_AT' : 'IN_TRANSIT_TO',
+          currentStopId: train.nextStationId || train.currentStationId,
+          currentStopSequence: Math.max(1, lineStations.indexOf(train.nextStationId) + 1),
+          occupancy: train.occupancy || 'moderate',
+          timestamp: now,
+        });
+      });
+    } else {
+      // Fallback for simulated or fleet testing if outside schedule window
+      const operationalLines = getOperationalLines();
+      operationalLines.forEach((line) => {
+        const lineStations = line.stations;
+        const count = lineStations.length;
+        if (count < 2) return;
+        const trainsPerDirection = 5;
+        const prefix = line.id.length >= 2 ? line.id.substring(0, 2).toUpperCase() : 'TR';
+        const hopMs = 120000;
+        const totalCycleMs = (count - 1) * hopMs;
+
+        for (let i = 0; i < trainsPerDirection; i++) {
+          const tripId = `${line.id}_fwd_${i + 1}`;
+          const trainId = `${prefix}-${101 + i * 2}`;
+          const offsetMs = i * (totalCycleMs / trainsPerDirection);
+          const progressFloat = ((now + offsetMs) % totalCycleMs) / hopMs;
+          const sIdx = Math.min(count - 2, Math.floor(progressFloat));
+          const frac = progressFloat - sIdx;
+          const fromStn = STATIONS[lineStations[sIdx]];
+          const toStn = STATIONS[lineStations[sIdx + 1]];
+          if (fromStn && toStn) {
+            const moveFrac = frac < 0.15 ? 0 : (frac - 0.15) / 0.85;
+            const lat = fromStn.lat + (toStn.lat - fromStn.lat) * moveFrac;
+            const lon = fromStn.lon + (toStn.lon - fromStn.lon) * moveFrac;
+            this.vehiclePositions.set(tripId, {
+              tripId,
+              vehicleId: trainId,
+              routeId: line.gtfsRouteId,
+              lat,
+              lon,
+              bearing: 90,
+              speedKmph: frac < 0.15 ? 0 : 42,
+              currentStatus: frac < 0.15 ? 'STOPPED_AT' : 'IN_TRANSIT_TO',
+              currentStopId: toStn.id,
+              currentStopSequence: sIdx + 2,
+              occupancy: 'moderate',
+              timestamp: now,
+            });
+          }
         }
-      }
-    });
+      });
+    }
+
+    this.feedState.activeTripsCount = this.tripUpdates.size;
+    this.feedState.activeVehiclesCount = this.vehiclePositions.size;
+    this.feedState.lastPollTimestamp = now;
   }
 
   public subscribe(listener: () => void): () => void {

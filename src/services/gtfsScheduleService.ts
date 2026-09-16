@@ -1,6 +1,7 @@
 import { LineId, TrainPosition } from '../types';
 import { LINES_CONFIG, getOperationalLines } from '../config/lines.config';
 import { STATIONS, getLinePolyline } from '../data/gtfsData';
+import { getScheduledHeadway } from '../config/timetableFrequencies.config';
 
 export interface GTFSTripStop {
   stationId: string;
@@ -114,7 +115,7 @@ class GTFSScheduleService {
         `To ${fwdDestName}`,
         firstDispatchMins,
         lastDispatchMins,
-        line.headwaysMinutes,
+        date,
         midnightMs,
         'fwd'
       );
@@ -133,7 +134,7 @@ class GTFSScheduleService {
         `To ${bwdDestName}`,
         firstDispatchMins,
         lastDispatchMins,
-        line.headwaysMinutes,
+        date,
         midnightMs,
         'bwd'
       );
@@ -153,7 +154,7 @@ class GTFSScheduleService {
     headsign: string,
     firstDispatchMins: number,
     lastDispatchMins: number,
-    headways: { peak: number; nonPeak: number; night: number },
+    date: Date,
     midnightMs: number,
     dirCode: 'fwd' | 'bwd'
   ) {
@@ -166,12 +167,8 @@ class GTFSScheduleService {
     const dwellSec = 14;
 
     while (curDispatchMins <= lastDispatchMins) {
-      let headway = headways.nonPeak || 6;
-      if ((curDispatchMins >= 480 && curDispatchMins <= 660) || (curDispatchMins >= 990 && curDispatchMins <= 1200)) {
-        headway = headways.peak || 3.5;
-      } else if (curDispatchMins > 1350) {
-        headway = headways.night || 12;
-      }
+      // Grounded strictly in official BMRCL timetable frequency bands
+      const headway = getScheduledHeadway(lineId, curDispatchMins, date, direction);
 
       const tripId = `${lineId}_${dirCode}_${tripSeq}`;
       const trainNumber = (direction === 'forward' ? 100 : 200) + (tripSeq % 90) * 2;
@@ -465,6 +462,18 @@ class GTFSScheduleService {
     }
 
     return validUpcoming.slice(0, limit);
+  }
+
+  /**
+   * Evaluates the official BMRCL scheduled headway for a line at a given time
+   */
+  public getScheduledHeadway(
+    lineId: LineId,
+    dispatchMinutes: number,
+    date: Date = new Date(),
+    direction: 'forward' | 'backward' = 'forward'
+  ): number {
+    return getScheduledHeadway(lineId, dispatchMinutes, date, direction);
   }
 
   /**

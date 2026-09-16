@@ -111,53 +111,58 @@ nav#bottom-navigation-bar,
 .glass-dropdown,
 button,
 h1, h2, h3, h4, h5, h6,
-p, span, label,
-.leaflet-container {
-  transition-property: background-color, border-color, color, fill, stroke, box-shadow;
-  transition-duration: 250ms;
-  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+p, span, label {
+  transition: background-color 0.25s ease, border-color 0.25s ease, color 0.25s ease;
 }
 
-/* Leaflet Container Dark / Light Styles */
-.leaflet-container {
+/* MapLibre GL Map Container Dark / Light Styles */
+.maplibregl-map {
   font-family: inherit;
   background-color: #020617 !important;
+  width: 100%;
+  height: 100%;
 }
 
-html.light .leaflet-container {
+html.light .maplibregl-map {
   background-color: #f8fafc !important;
 }
 
-/* Fix Leaflet tile blend mode and prevent tearing/glitching in WebViews */
-.leaflet-container img.leaflet-tile {
-  mix-blend-mode: normal !important;
+.maplibregl-canvas {
+  outline: none !important;
 }
 
-/* Smooth tile filter transition on theme change - keeps tiles rendered continuously */
-.leaflet-tile {
-  transition: filter 300ms cubic-bezier(0.4, 0, 0.2, 1) !important;
+.maplibregl-marker {
+  cursor: pointer;
+  will-change: transform;
 }
 
-/* OpenStreetMap Dark Mode Tile Styling: Inverts bright roads & land into sleek midnight charcoal,
-   keeps water/lakes natural blue and parks green via hue-rotate(180deg),
-   and transforms place labels into sharp, readable white text with zero watermarks. */
-.dark-map-tiles .leaflet-tile {
-  filter: invert(100%) hue-rotate(180deg) brightness(82%) contrast(92%) !important;
-}
-
-/* Clean, unadulterated natural OpenStreetMap tiles in light mode */
-.light-map-tiles .leaflet-tile {
-  filter: brightness(1.0) contrast(1.0) !important;
-}
-
-/* CARTO tiles styling when API key is provided */
-.carto-tiles .leaflet-tile {
-  filter: brightness(0.95) contrast(1.05) !important;
-}
-
-.custom-station-pin, .custom-train-marker {
+.custom-station-pin {
   background: transparent !important;
   border: none !important;
+  z-index: 20;
+  position: absolute !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  pointer-events: auto;
+  user-select: none;
+}
+
+.custom-station-pin.station-pin-interchange {
+  z-index: 25;
+}
+
+.custom-station-pin.station-pin-majestic {
+  z-index: 30;
+}
+
+.custom-train-marker {
+  background: transparent !important;
+  border: none !important;
+  z-index: 35;
+  position: absolute !important;
+  pointer-events: auto;
+  user-select: none;
 }
 
 .safe-area-top {
@@ -479,38 +484,8 @@ html.light .ambient-glow {
   opacity: 0.25 !important;
 }
 
-/* Smooth Continuous Tracked Train Marker Glow Animation */
-@keyframes tracked-marker-halo-breathe {
-  0% {
-    transform: scale(0.92);
-    opacity: 0.70;
-    box-shadow: 0 0 0 0 rgba(255, 87, 34, 0.75);
-  }
-  50% {
-    transform: scale(1.42);
-    opacity: 0.22;
-    box-shadow: 0 0 28px 8px rgba(255, 87, 34, 0.35);
-  }
-  100% {
-    transform: scale(0.92);
-    opacity: 0.70;
-    box-shadow: 0 0 0 0 rgba(255, 87, 34, 0.75);
-  }
-}
-
-.tracked-train-halo {
-  position: absolute;
-  width: 46px;
-  height: 46px;
-  border-radius: 9999px;
-  background: radial-gradient(circle, rgba(255, 87, 34, 0.35) 0%, rgba(255, 87, 34, 0.08) 70%, transparent 100%);
-  animation: tracked-marker-halo-breathe 2.4s ease-in-out infinite;
-  pointer-events: none;
-  will-change: transform, opacity, box-shadow;
-}
-
 .tracked-train-badge {
-  box-shadow: 0 0 16px rgba(255, 87, 34, 0.85);
+  box-shadow: 0 0 12px rgba(139, 69, 19, 0.7);
   pointer-events: none;
 }
 

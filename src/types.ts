@@ -73,7 +73,7 @@ export interface TrainPosition {
   nextStationId: string;
   status: 'in_transit' | 'at_station' | 'approaching';
   progressFraction: number; // 0 to 1 between current and next station
-  source: 'live' | 'estimated';
+  source: 'gtfs_rt' | 'rider_gps' | 'live' | 'estimated';
   crowdsourcedRiderCount: number;
   isRiderVerifiedExact?: boolean; // True when verified by passenger GPS on board
   lastUpdated: number;

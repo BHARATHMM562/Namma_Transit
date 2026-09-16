@@ -134,7 +134,7 @@ export default function App() {
 
   return (
     <ThemeProvider>
-      <div className="app-root min-h-screen bg-[var(--glass-canvas-bg)] text-[var(--text-primary)] flex flex-col font-sans selection:bg-purple-500/30 selection:text-purple-200 relative overflow-x-hidden">
+      <div className={`app-root min-h-screen bg-[var(--glass-canvas-bg)] text-[var(--text-primary)] flex flex-col font-sans selection:bg-purple-500/30 selection:text-purple-200 relative overflow-x-hidden ${activeTab === 'map' ? 'h-[100dvh] max-h-[100dvh] overflow-hidden' : ''}`}>
         {/* Dynamic 5-Color Glass Refraction Light Orbs */}
         <div
           className="ambient-glow fixed top-[-15%] left-[-10%] w-[600px] h-[600px] rounded-full blur-[140px] pointer-events-none -z-0 opacity-20"
@@ -162,8 +162,8 @@ export default function App() {
           onOpenSearch={() => setIsSearchModalOpen(true)}
         />
 
-        {/* Main View Area based on Active Tab */}
-        <main className="flex-1 w-full relative z-10">
+        {/* Main View Area based on Active Tab (Trigger 3 Fix: guaranteed height prevents canvas collapse) */}
+        <main className={`flex-1 w-full relative z-10 ${activeTab === 'map' ? 'h-full min-h-0 overflow-hidden' : ''}`}>
           {activeTab === 'map' && (
             <MetroMap
               onSelectStation={handleSelectStation}
