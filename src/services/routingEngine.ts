@@ -2,7 +2,6 @@ import { RouteOption, LineId, TrainDepartureOption, StopScheduleItem, TransferSc
 import { LINES_CONFIG } from '../config/lines.config';
 import { STATIONS } from '../data/gtfsData';
 import { gtfsHybridMatcher } from './gtfsHybridMatcher';
-import { gtfsRealtimeService } from './gtfsRealtimeService';
 import { positionEngine } from './positionEngine';
 import { gtfsScheduleService } from './gtfsScheduleService';
 
@@ -102,8 +101,8 @@ function buildStopsSchedule(
   const transferDetailsList: TransferScheduleDetail[] = [];
   let currentMs = departureTimestamp;
 
-  const transitPerStopSec = 110; // ~1 min 50s transit between stations
-  const dwellSec = 30; // 30s dwell
+  const transitPerStopSec = 106; // Match gtfsScheduleService: 106s transit between stations
+  const dwellSec = 14; // Match gtfsScheduleService: 14s dwell (120s/stop total)
 
   for (let sIdx = 0; sIdx < segments.length; sIdx++) {
     const seg = segments[sIdx];
@@ -198,7 +197,8 @@ function buildStopsSchedule(
           );
 
           const prefix = transferObj.toLineId.length >= 2 ? transferObj.toLineId.substring(0, 2).toUpperCase() : 'TR';
-          const connectingTrainId = `${prefix}-${Math.floor(100 + Math.random() * 80)}`;
+          const connMin = Math.floor(connDepartureMs / 60000) % 90;
+          const connectingTrainId = `${prefix}-${100 + connMin}`;
 
           transferDetailsList.push({
             interchangeStationId: stnId,
@@ -325,9 +325,25 @@ export function generateUpcomingTrainDepartures(
       scheduledStationDepartureMs
     );
 
-    const totalJourneyMinutes = Math.max(1, Math.round((arrivalTimestamp - scheduledStationDepartureMs) / 60000));
-    const departureInMinutes = Math.max(0, Math.round((scheduledStationDepartureMs - baseTimeMs) / 60000));
+    const hybrid = gtfsHybridMatcher.matchTripToStaticSchedule(
+      tripId,
+      scheduledStationDepartureMs,
+      arrivalTimestamp,
+      stopsSchedule
+    );
+
+    const effectiveDepartureMs = hybrid.adjustedDepartureTimestamp;
+    const effectiveArrivalMs = hybrid.adjustedArrivalTimestamp;
+    const totalJourneyMinutes = Math.max(1, Math.round((effectiveArrivalMs - effectiveDepartureMs) / 60000));
+    const departureInMinutes = Math.max(0, Math.round((effectiveDepartureMs - baseTimeMs) / 60000));
     const isArrivingNow = departureInMinutes <= 1;
+    const status: TrainDepartureOption['status'] = hybrid.delayMinutes > 0
+      ? 'delayed'
+      : isArrivingNow
+      ? 'arriving_now'
+      : hybrid.isLiveRT
+      ? 'on_time'
+      : 'scheduled';
 
     departures.push({
       trainId,
@@ -340,15 +356,18 @@ export function generateUpcomingTrainDepartures(
       platformDirection: platInfo.platformDirection,
       baselineDepartureTimestamp: scheduledStationDepartureMs,
       baselineArrivalTimestamp: arrivalTimestamp,
-      departureTimestamp: scheduledStationDepartureMs,
-      departureTimeString: formatTime12(scheduledStationDepartureMs),
+      departureTimestamp: effectiveDepartureMs,
+      departureTimeString: formatTime12(effectiveDepartureMs),
       departureInMinutes,
-      arrivalTimestamp,
-      arrivalTimeString: formatTime12(arrivalTimestamp),
+      arrivalTimestamp: effectiveArrivalMs,
+      arrivalTimeString: formatTime12(effectiveArrivalMs),
+      delaySeconds: hybrid.delaySeconds,
+      delayMinutes: hybrid.delayMinutes,
+      isLiveRT: hybrid.isLiveRT,
       totalJourneyMinutes,
       occupancy: item.occupancy,
-      status: isArrivingNow ? 'arriving_now' : 'scheduled',
-      stopsSchedule,
+      status,
+      stopsSchedule: hybrid.stops,
       transferDetails: transferDetails.length > 0 ? transferDetails : undefined,
     });
   }

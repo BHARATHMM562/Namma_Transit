@@ -85,31 +85,40 @@ export default function App() {
     };
   }, []);
 
+  // One-time initialization: settings, native splash/status bar, and live GPS tracking
   useEffect(() => {
     settingsService.init();
+    userLocationService.startTracking();
 
-    // Android Native Platform Initialization
     if (Capacitor.isNativePlatform()) {
       const isDark = settingsService.isDark();
       StatusBar.setStyle({ style: isDark ? Style.Dark : Style.Light }).catch(() => {});
       StatusBar.setBackgroundColor({ color: isDark ? '#020617' : '#f8fafc' }).catch(() => {});
       SplashScreen.hide().catch(() => {});
-
-      // Android Hardware Back-Button Handling
-      const backListener = CapApp.addListener('backButton', ({ canGoBack }) => {
-        if (isSearchModalOpen) {
-          setIsSearchModalOpen(false);
-        } else if (activeTab !== 'map') {
-          setActiveTab('map');
-        } else {
-          CapApp.exitApp();
-        }
-      });
-
-      return () => {
-        backListener.then((sub) => sub.remove()).catch(() => {});
-      };
     }
+
+    return () => {
+      userLocationService.stopTracking();
+    };
+  }, []);
+
+  // Android Hardware Back-Button Handling (re-binds cleanly when nav state changes)
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+
+    const backListener = CapApp.addListener('backButton', () => {
+      if (isSearchModalOpen) {
+        setIsSearchModalOpen(false);
+      } else if (activeTab !== 'map') {
+        setActiveTab('map');
+      } else {
+        CapApp.exitApp();
+      }
+    });
+
+    return () => {
+      backListener.then((sub) => sub.remove()).catch(() => {});
+    };
   }, [isSearchModalOpen, activeTab]);
 
   const handleSelectStation = (stationId: string) => {

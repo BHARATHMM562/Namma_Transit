@@ -102,7 +102,7 @@ export class BMRCLTwitterSource implements UpdateFetcher {
         effectiveDate: formatDate(now - 6 * dayMs),
         category: 'station_amenities',
         importanceLevel: 'standard',
-        affectedStationIds: ['majestic', 'mg_road', 'yeshwanthpur'],
+        affectedStationIds: ['majestic', 'mg_road', 'yeshwantpur'],
         isServiceImpacting: false,
       },
       {

@@ -92,7 +92,7 @@ class SettingsService {
     this.mediaQueryList = window.matchMedia('(prefers-color-scheme: dark)');
     this.mediaQueryList.addEventListener('change', () => {
       if (this.settings.theme === 'system') {
-        this.applyTheme('system');
+        this.notify();
       }
     });
   }
@@ -150,23 +150,16 @@ class SettingsService {
 
   public updateSettings(partial: Partial<AppSettings>) {
     Object.assign(this.settings, partial);
-    if (partial.theme) {
-      this.applyTheme(partial.theme);
-    }
     this.saveSettings();
   }
 
   public setTheme(theme: ThemeMode) {
     this.settings.theme = theme;
-    this.applyTheme(theme);
     this.saveSettings();
   }
 
   public setSetting<K extends keyof AppSettings>(key: K, value: AppSettings[K]) {
     this.settings[key] = value;
-    if (key === 'theme') {
-      this.applyTheme(value as ThemeMode);
-    }
     this.saveSettings();
   }
 

@@ -60,7 +60,7 @@ The project is configured as a native Android app using **Capacitor** with nativ
 
 ## ✨ Features
 
-- 🗺️ **Live Bangalore Metro Map**: Interactive Leaflet map with real-time train positions across all operational corridors (Purple, Green, Yellow) and upcoming lines.
+- 🗺️ **Live Bangalore Metro Map**: Interactive MapLibre GL vector map with real-time train positions across all operational corridors (Purple, Green, Yellow) and upcoming lines.
 - ⚡ **Hybrid GTFS Engine**: Merges Static GTFS schedules with Realtime (GTFS-RT) delay updates and platform assignments.
 - 📍 **Hardware-Level GPS Geolocation**: Fast native Android GPS tracking with nearest station calculation.
 - 🛰️ **On-Board Crowdsourced Radar**: Exact GPS location pulse when active riders broadcast position.

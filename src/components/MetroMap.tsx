@@ -132,9 +132,8 @@ export const MetroMap: React.FC<MetroMapProps> = ({
   }, [userLocState.nearestStation, userLocState.coords]);
 
   // Subscribe to live user location, alerts, line registry, and settings updates
+  // (GPS lifecycle is owned by App.tsx so tracking persists across tab switches)
   useEffect(() => {
-    userLocationService.startTracking();
-
     const unsubLoc = userLocationService.subscribe(() => {
       setUserLocState(userLocationService.getState());
     });
@@ -151,7 +150,6 @@ export const MetroMap: React.FC<MetroMapProps> = ({
     });
 
     return () => {
-      userLocationService.stopTracking();
       unsubLoc();
       unsubAlerts();
       unsubLines();
@@ -301,12 +299,12 @@ export const MetroMap: React.FC<MetroMapProps> = ({
         },
       });
 
-      // Core Track Line Layer
+      // Core Track Line Layers (split into solid & dashed for 100% Android WebView/MapLibre compatibility)
       map.addLayer({
-        id: 'metro-tracks-core',
+        id: 'metro-tracks-core-solid',
         type: 'line',
         source: 'metro-tracks-source',
-        filter: ['==', ['get', 'layerType'], 'core'],
+        filter: ['all', ['==', ['get', 'layerType'], 'core'], ['!', ['get', 'isUpcoming']]],
         layout: {
           'line-cap': 'round',
           'line-join': 'round',
@@ -315,12 +313,23 @@ export const MetroMap: React.FC<MetroMapProps> = ({
           'line-color': ['get', 'color'],
           'line-width': ['get', 'width'],
           'line-opacity': ['get', 'opacity'],
-          'line-dasharray': [
-            'case',
-            ['get', 'isUpcoming'],
-            ['literal', [2.5, 1.5]],
-            ['literal', [1, 0]],
-          ],
+        },
+      });
+
+      map.addLayer({
+        id: 'metro-tracks-core-dashed',
+        type: 'line',
+        source: 'metro-tracks-source',
+        filter: ['all', ['==', ['get', 'layerType'], 'core'], ['get', 'isUpcoming']],
+        layout: {
+          'line-cap': 'round',
+          'line-join': 'round',
+        },
+        paint: {
+          'line-color': ['get', 'color'],
+          'line-width': ['get', 'width'],
+          'line-opacity': ['get', 'opacity'],
+          'line-dasharray': [2.5, 1.5],
         },
       });
     }
@@ -581,6 +590,8 @@ export const MetroMap: React.FC<MetroMapProps> = ({
   const syncStationMarkersRef = useRef<() => void>(syncStationMarkers);
   syncStationMarkersRef.current = syncStationMarkers;
 
+  const syncUserLocationRef = useRef<() => void>(() => {});
+
   const activeStyleUrlRef = useRef<string>(
     settingsService.isDark() ? VECTOR_STYLES.dark : VECTOR_STYLES.light
   );
@@ -631,6 +642,7 @@ export const MetroMap: React.FC<MetroMapProps> = ({
     map.on('style.load', () => {
       syncMapLayersRef.current();
       syncStationMarkersRef.current();
+      syncUserLocationRef.current();
     });
 
     // Concise, development-safe diagnostic logging
@@ -838,10 +850,11 @@ export const MetroMap: React.FC<MetroMapProps> = ({
         capsuleStyle = `background-color: ${bgCol}; color: #ffffff; box-shadow: 0 3px 10px rgba(0,0,0,0.3);`;
       }
     } else {
+      const darkLineColor = getLineColor(train.lineId, true);
       capsuleClass += hasActiveRiderSharing
         ? 'border-2 ring-2 ring-emerald-400/70 bg-slate-900/95 backdrop-blur-md'
         : 'border-2 bg-slate-900/95 backdrop-blur-md';
-      capsuleStyle = `border-color: ${line.color}; color: ${line.color}; box-shadow: 0 0 12px ${line.color}66;`;
+      capsuleStyle = `border-color: ${darkLineColor}; color: ${darkLineColor}; box-shadow: 0 0 12px ${darkLineColor}66;`;
     }
 
     return `
@@ -902,9 +915,13 @@ export const MetroMap: React.FC<MetroMapProps> = ({
         setTrains(activeTrains);
       }
 
+      const storeTripId = selectedTrainStore.getSelectedTripId();
+      const storeTrainId = selectedTrainStore.getSelectedTrainId();
       const isPlanTrackingNow = selectedTrainStore.getSource() === 'plan';
-      const curSelectedTrip = isPlanTrackingNow ? (selectedTripId || selectedTrainStore.getSelectedTripId()) : null;
-      const curSelectedTrain = isPlanTrackingNow ? selectedTrainStore.getSelectedTrainId() : null;
+      const activeTargetTripId = selectedTripId || storeTripId;
+      const activeTargetTrainId = storeTrainId;
+      const curSelectedTrip = isPlanTrackingNow ? activeTargetTripId : null;
+      const curSelectedTrain = isPlanTrackingNow ? activeTargetTrainId : null;
 
       // Real-time In-Place HUD Synchronization
       if (curSelectedTrip || curSelectedTrain) {
@@ -955,12 +972,13 @@ export const MetroMap: React.FC<MetroMapProps> = ({
           // GTFS-RT updates must NEVER trigger the green dot or radar indicator.
           const hasActiveRiderSharing = isExactRiderGps;
           const isSelected = Boolean(
-            (targetTripId && train.tripId === targetTripId) ||
-            (targetTrainId && train.trainId === targetTrainId)
+            (activeTargetTripId && train.tripId === activeTargetTripId) ||
+            (activeTargetTrainId && train.trainId === activeTargetTrainId)
           );
           const isPlanSelected = isSelected && selectedTrainStore.getSource() === 'plan';
           const dark = settingsService.isDark();
-          const metaKey = `${isSelected}_${isPlanSelected}_${isExactRiderGps}_${hasActiveRiderSharing}_${line.color}_${settings.theme}_${dark}`;
+          const activeTrainColor = getLineColor(train.lineId, dark);
+          const metaKey = `${isSelected}_${isPlanSelected}_${isExactRiderGps}_${hasActiveRiderSharing}_${activeTrainColor}_${settings.theme}_${dark}`;
 
           const existingMarker = trainMarkersRef.current[train.tripId];
 
@@ -978,10 +996,13 @@ export const MetroMap: React.FC<MetroMapProps> = ({
             const el = document.createElement('div');
             el.className = 'custom-train-marker';
             el.innerHTML = getTrainMarkerHtml(train, line, isExactRiderGps, hasActiveRiderSharing, isSelected, isPlanSelected, dark);
+            const clickedTripId = train.tripId;
+            const clickedTrainId = train.trainId;
             el.addEventListener('click', () => {
-              selectedTrainStore.setSelectedTrip(train.tripId, 'map', train.trainId);
-              setSelectedTripId(train.tripId);
-              setModalTrain(train);
+              const liveTrain = positionEngine.getInterpolatedTrain(clickedTripId) || train;
+              selectedTrainStore.setSelectedTrip(clickedTripId, 'map', clickedTrainId);
+              setSelectedTripId(clickedTripId);
+              setModalTrain(liveTrain);
               setShowDetailModal(true);
             });
 
@@ -1028,8 +1049,8 @@ export const MetroMap: React.FC<MetroMapProps> = ({
     };
   }, [selectedLineFilter, selectedTripId, settings.showCrowdsourceRadar, settings.theme]);
 
-  // User Location Marker & Accuracy Layer Effect
-  useEffect(() => {
+  // User Location Marker & Accuracy Layer sync (also invoked on style.load after theme switches)
+  const syncUserLocation = useCallback(() => {
     const map = mapInstanceRef.current;
     if (!map || !isMapLoadedRef.current) return;
 
@@ -1122,6 +1143,12 @@ export const MetroMap: React.FC<MetroMapProps> = ({
     }
   }, [userLocState, onSelectStation]);
 
+  syncUserLocationRef.current = syncUserLocation;
+
+  useEffect(() => {
+    syncUserLocation();
+  }, [syncUserLocation]);
+
   // Center on Selected Station
   useEffect(() => {
     const map = mapInstanceRef.current;
@@ -1153,6 +1180,24 @@ export const MetroMap: React.FC<MetroMapProps> = ({
     }
   };
 
+  // Frame the selected line in the viewport when user picks a line filter chip
+  const handleSelectLineFilter = useCallback((lineId: LineId | 'all') => {
+    setSelectedLineFilter(lineId);
+    const map = mapInstanceRef.current;
+    if (!map || lineId === 'all') return;
+
+    const coords = getLinePolyline(lineId);
+    if (coords.length < 2) return;
+
+    const bounds = new maplibregl.LngLatBounds();
+    coords.forEach(([lat, lon]) => bounds.extend([lon, lat]));
+    map.fitBounds(bounds, {
+      padding: { top: 140, bottom: 180, left: 48, right: 48 },
+      maxZoom: 13.5,
+      duration: 750,
+    });
+  }, []);
+
   // Locate User Button Click
   const handleLocateMe = () => {
     userLocationService.toggleFollowMode(true);
@@ -1181,7 +1226,11 @@ export const MetroMap: React.FC<MetroMapProps> = ({
       {/* Floating Station Search Bar */}
       <div className="absolute top-4 left-4 right-4 z-20 max-w-md mx-auto pointer-events-auto">
         <div className="relative">
-          <div className="flex items-center gap-2 bg-slate-900/90 backdrop-blur-xl border border-white/15 rounded-2xl px-3.5 py-2.5 shadow-2xl transition-all focus-within:border-purple-500/70 focus-within:ring-2 focus-within:ring-purple-500/30">
+          <div className={`flex items-center gap-2 backdrop-blur-xl rounded-2xl px-3.5 py-2.5 shadow-2xl border transition-all focus-within:border-purple-500/70 focus-within:ring-2 focus-within:ring-purple-500/30 ${
+            isDark
+              ? 'bg-slate-900/90 text-white border-white/15'
+              : 'bg-white/95 text-slate-900 border-slate-300/90 shadow-xl'
+          }`}>
             <Search className="w-4 h-4 text-purple-400 shrink-0" />
             <input
               type="text"
@@ -1192,7 +1241,9 @@ export const MetroMap: React.FC<MetroMapProps> = ({
               }}
               onFocus={() => setIsSearching(true)}
               placeholder="Search 66+ Namma Metro stations..."
-              className="bg-transparent text-sm text-white placeholder-slate-400 focus:outline-hidden w-full font-medium"
+              className={`bg-transparent text-sm focus:outline-hidden w-full font-medium ${
+                isDark ? 'text-white placeholder-slate-400' : 'text-slate-900 placeholder-slate-500'
+              }`}
             />
             {searchQuery && (
               <button
@@ -1200,7 +1251,7 @@ export const MetroMap: React.FC<MetroMapProps> = ({
                   setSearchQuery('');
                   setIsSearching(false);
                 }}
-                className="text-slate-400 hover:text-white p-1 rounded-full hover:bg-white/10"
+                className="btn-tactile text-slate-400 hover:text-white light:hover:text-slate-900 p-1 rounded-full hover:bg-white/10 light:hover:bg-slate-200 cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -1209,7 +1260,11 @@ export const MetroMap: React.FC<MetroMapProps> = ({
 
           {/* Autocomplete Search Dropdown */}
           {isSearching && searchResults.length > 0 && (
-            <div className="absolute top-full left-0 right-0 mt-2 bg-slate-900/95 backdrop-blur-2xl border border-white/15 rounded-2xl shadow-2xl overflow-hidden max-h-60 overflow-y-auto z-30 divide-y divide-white/5">
+            <div className={`absolute top-full left-0 right-0 mt-2 backdrop-blur-2xl border rounded-2xl shadow-2xl overflow-hidden max-h-60 overflow-y-auto z-30 divide-y animate-material-in ${
+              isDark
+                ? 'bg-slate-900/95 border-white/15 divide-white/5 text-white'
+                : 'bg-white/95 border-slate-200 divide-slate-100 text-slate-900'
+            }`}>
               {searchResults.slice(0, 8).map((station) => {
                 const primaryLine = LINES_CONFIG[station.lines[0]] || LINES_CONFIG.purple;
                 return (
@@ -1224,10 +1279,12 @@ export const MetroMap: React.FC<MetroMapProps> = ({
                         style={{ backgroundColor: primaryLine.color }}
                       />
                       <div>
-                        <div className="text-sm font-bold text-white group-hover:text-purple-300 transition-colors">
+                        <div className={`text-sm font-bold transition-colors group-hover:text-purple-400 ${
+                          isDark ? 'text-white' : 'text-slate-900'
+                        }`}>
                           {station.name}
                         </div>
-                        <div className="text-xs text-slate-400 font-kannada">
+                        <div className={`text-xs font-kannada ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                           {station.kannadaName}
                         </div>
                       </div>
@@ -1243,11 +1300,15 @@ export const MetroMap: React.FC<MetroMapProps> = ({
         {/* Metro Line Filter Chips */}
         <div className="flex items-center gap-1.5 mt-2.5 overflow-x-auto no-scrollbar py-1">
           <button
-            onClick={() => setSelectedLineFilter('all')}
-            className={`px-3 py-1 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer backdrop-blur-md border ${
+            onClick={() => handleSelectLineFilter('all')}
+            className={`btn-tactile px-3 py-1 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer backdrop-blur-md border ${
               selectedLineFilter === 'all'
-                ? 'bg-white text-slate-950 border-white shadow-lg'
-                : 'bg-slate-900/80 text-slate-300 hover:text-white border-white/10 hover:bg-slate-800'
+                ? isDark
+                  ? 'bg-white text-slate-950 border-white shadow-lg'
+                  : 'bg-slate-900 text-white border-slate-900 shadow-md'
+                : isDark
+                ? 'bg-slate-900/80 text-slate-300 hover:text-white border-white/10 hover:bg-slate-800'
+                : 'bg-white/90 text-slate-700 hover:text-slate-950 border-slate-300 hover:bg-slate-100 shadow-xs'
             }`}
           >
             All Lines
@@ -1258,18 +1319,20 @@ export const MetroMap: React.FC<MetroMapProps> = ({
             return (
               <button
                 key={line.id}
-                onClick={() => setSelectedLineFilter(line.id)}
-                className={`px-3 py-1 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer backdrop-blur-md border flex items-center gap-1.5 ${
+                onClick={() => handleSelectLineFilter(line.id)}
+                className={`btn-tactile px-3 py-1 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer backdrop-blur-md border flex items-center gap-1.5 ${
                   isSelected
-                    ? 'text-white shadow-lg'
-                    : 'bg-slate-900/80 text-slate-300 hover:text-white border-white/10 hover:bg-slate-800'
+                    ? 'shadow-lg'
+                    : isDark
+                    ? 'bg-slate-900/80 text-slate-300 hover:text-white border-white/10 hover:bg-slate-800'
+                    : 'bg-white/90 text-slate-700 hover:text-slate-950 border-slate-300 hover:bg-slate-100 shadow-xs'
                 }`}
                 style={
                   isSelected
                     ? {
                         backgroundColor: `${lineColor}33`,
                         borderColor: lineColor,
-                        color: lineColor,
+                        color: isDark ? lineColor : '#000000',
                         boxShadow: `0 0 16px ${lineColor}44`,
                       }
                     : {}
@@ -1290,23 +1353,23 @@ export const MetroMap: React.FC<MetroMapProps> = ({
       {!selectedTrain && effectiveNearest && (
         <div
           id="nearest-station-floating-card"
-          className={`fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] left-4 right-20 sm:right-auto sm:max-w-md z-20 backdrop-blur-xl rounded-3xl p-3.5 sm:p-4 shadow-2xl border transition-all ${
+          className={`fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] left-4 right-20 sm:right-auto sm:max-w-md z-20 backdrop-blur-xl rounded-3xl p-3.5 sm:p-4 shadow-2xl border transition-all card-tactile animate-material-in ${
             isDark
               ? 'bg-slate-900/90 text-white border-white/15 hover:border-white/25'
-              : 'bg-white/95 text-slate-900 border-slate-300 hover:border-slate-400 shadow-xl'
+              : 'bg-white/95 text-slate-900 border-slate-300/80 hover:border-slate-400 shadow-xl'
           }`}
         >
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
-              <div className="w-10 h-10 rounded-2xl bg-cyan-500/20 border border-cyan-500/30 text-cyan-400 flex items-center justify-center shrink-0 shadow-inner">
-                <MapPin className="w-5 h-5 animate-bounce" />
+              <div className="w-10 h-10 rounded-2xl bg-cyan-500/20 dark:bg-cyan-500/20 light:bg-cyan-100 border border-cyan-500/30 text-cyan-400 dark:text-cyan-400 light:text-cyan-800 flex items-center justify-center shrink-0 shadow-inner">
+                <MapPin className="w-5 h-5 animate-live-pulse" />
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5 flex-wrap">
-                  <span className="text-[10px] font-black uppercase tracking-wider text-cyan-400 bg-cyan-500/15 px-2 py-0.5 rounded-full border border-cyan-500/30">
+                  <span className="text-[10px] font-black uppercase tracking-wider text-cyan-400 dark:text-cyan-400 light:text-cyan-900 bg-cyan-500/15 dark:bg-cyan-500/15 light:bg-cyan-100 px-2 py-0.5 rounded-full border border-cyan-500/30 light:border-cyan-200">
                     Nearest Station
                   </span>
-                  <span className={`text-[10px] font-bold ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                  <span className={`text-[10px] font-bold tabular-nums ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
                     {userLocState.coords
                       ? `${effectiveNearest.distanceText} • ${effectiveNearest.walkMinutes} min walk`
                       : 'Central Hub • Tap locate for live GPS'}
@@ -1323,7 +1386,7 @@ export const MetroMap: React.FC<MetroMapProps> = ({
                 <button
                   id="btn-plan-from-nearest"
                   onClick={() => onPlanTripFromStation(effectiveNearest.stationId)}
-                  className="px-3 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold flex items-center gap-1 shadow-lg shadow-purple-600/30 transition-all cursor-pointer"
+                  className="btn-tactile px-3 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold flex items-center gap-1 shadow-lg shadow-purple-600/30 transition-all cursor-pointer"
                   title="Plan trip starting here"
                 >
                   <span>Plan</span>
@@ -1333,7 +1396,7 @@ export const MetroMap: React.FC<MetroMapProps> = ({
               <button
                 id="btn-view-nearest-station"
                 onClick={() => onSelectStation(effectiveNearest.stationId)}
-                className={`px-2.5 py-1.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
+                className={`btn-tactile px-2.5 py-1.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
                   isDark
                     ? 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-white/10'
                     : 'bg-slate-100 hover:bg-slate-200 text-slate-800 border-slate-300'
@@ -1351,13 +1414,13 @@ export const MetroMap: React.FC<MetroMapProps> = ({
         id="btn-locate-user"
         onClick={handleLocateMe}
         aria-label="Locate User"
-        className={`fixed z-30 w-13 h-13 rounded-2xl backdrop-blur-xl shadow-2xl border flex items-center justify-center transition-all active:scale-90 cursor-pointer ${
+        className={`btn-tactile fixed z-30 w-13 h-13 rounded-2xl backdrop-blur-xl shadow-2xl border flex items-center justify-center transition-all cursor-pointer ${
           selectedTrain
             ? 'bottom-[calc(11rem+env(safe-area-inset-bottom,0px))] right-4'
             : 'bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] right-4'
         } ${
           userLocState.coords
-            ? 'bg-cyan-950/80 text-cyan-300 border-cyan-500/50 shadow-[0_0_16px_rgba(6,182,212,0.4)]'
+            ? 'bg-cyan-950/80 dark:bg-cyan-950/80 light:bg-cyan-100 text-cyan-300 dark:text-cyan-300 light:text-cyan-800 border-cyan-500/50 light:border-cyan-300 shadow-[0_0_16px_rgba(6,182,212,0.4)]'
             : isDark
             ? 'bg-slate-900/80 text-slate-200 hover:text-white hover:bg-slate-800/90 border-white/15'
             : 'bg-white/90 text-slate-700 hover:text-slate-950 hover:bg-slate-100 border-slate-300 shadow-lg'
@@ -1367,7 +1430,7 @@ export const MetroMap: React.FC<MetroMapProps> = ({
         {userLocState.status === 'requesting' ? (
           <Locate className="w-6 h-6 animate-spin text-cyan-400" />
         ) : userLocState.coords ? (
-          <LocateFixed className="w-6 h-6 text-cyan-400 stroke-[2.4]" />
+          <LocateFixed className="w-6 h-6 text-cyan-400 dark:text-cyan-400 light:text-cyan-700 stroke-[2.4]" />
         ) : (
           <Crosshair className="w-6 h-6 stroke-[2.2]" />
         )}
@@ -1377,9 +1440,11 @@ export const MetroMap: React.FC<MetroMapProps> = ({
       {selectedTrain && (
         <div
           id="tracked-train-floating-hud"
-          className="fixed bottom-22 left-4 right-4 max-w-md mx-auto z-30 pointer-events-auto transition-all duration-300"
+          className="fixed bottom-22 left-4 right-4 max-w-md mx-auto z-30 pointer-events-auto transition-all duration-300 animate-material-in"
         >
-          <div className="bg-slate-900/90 backdrop-blur-xl border-2 border-[#8B4513] rounded-2xl p-3.5 shadow-[0_10px_35px_rgba(139,69,19,0.35)] text-white flex items-center justify-between gap-3">
+          <div className={`backdrop-blur-xl border-2 border-[#8B4513] rounded-2xl p-3.5 shadow-[0_10px_35px_rgba(139,69,19,0.35)] flex items-center justify-between gap-3 ${
+            isDark ? 'bg-slate-900/90 text-white' : 'bg-white/95 text-slate-900 shadow-xl'
+          }`}>
             <div className="flex items-center gap-3 min-w-0">
               <div className="w-10 h-10 rounded-xl bg-[#8B4513] flex items-center justify-center shrink-0 shadow-md">
                 <TrainIcon className="w-5 h-5 text-white" />
@@ -1387,12 +1452,12 @@ export const MetroMap: React.FC<MetroMapProps> = ({
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5">
                   <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-[#8B4513] text-white tracking-wider flex items-center gap-1">
-                    <span className="w-1.5 h-1.5 rounded-full bg-white"></span>
+                    <span className="w-1.5 h-1.5 rounded-full bg-white animate-live-pulse"></span>
                     TRACKING
                   </span>
-                  <span ref={trackedHudTrainIdRef} className="font-extrabold text-sm truncate">{selectedTrain.trainId}</span>
+                  <span ref={trackedHudTrainIdRef} className={`font-extrabold text-sm truncate tabular-nums ${isDark ? 'text-white' : 'text-slate-900'}`}>{selectedTrain.trainId}</span>
                 </div>
-                <div className="text-xs text-slate-300 truncate mt-0.5 flex items-center gap-1.5">
+                <div className={`text-xs truncate mt-0.5 flex items-center gap-1.5 ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
                   <span
                     className="inline-block w-2 h-2 rounded-full shrink-0"
                     style={{ backgroundColor: LINES_CONFIG[selectedTrain.lineId]?.color || '#a855f7' }}
@@ -1404,7 +1469,7 @@ export const MetroMap: React.FC<MetroMapProps> = ({
                       ? `Approaching ${STATIONS[selectedTrain.nextStationId]?.name || selectedTrain.nextStationId}`
                       : `En route to ${STATIONS[selectedTrain.nextStationId]?.name || selectedTrain.nextStationId}`}
                   </span>
-                  <span ref={trackedHudSpeedRef} className="text-slate-400 font-mono text-[11px]">
+                  <span ref={trackedHudSpeedRef} className={`font-mono text-[11px] tabular-nums ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                     • {Math.round(selectedTrain.speedKmph || 0)} km/h
                   </span>
                 </div>
@@ -1424,7 +1489,11 @@ export const MetroMap: React.FC<MetroMapProps> = ({
                   }
                 }}
                 title="Center on Train"
-                className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white transition active:scale-95 cursor-pointer"
+                className={`btn-tactile p-2 rounded-xl border transition cursor-pointer ${
+                  isDark
+                    ? 'bg-white/10 hover:bg-white/20 text-white border-white/10'
+                    : 'bg-slate-100 hover:bg-slate-200 text-slate-800 border-slate-300'
+                }`}
               >
                 <Crosshair className="w-4 h-4" />
               </button>
@@ -1435,7 +1504,7 @@ export const MetroMap: React.FC<MetroMapProps> = ({
                   setShowDetailModal(true);
                 }}
                 title="View Full Train Details"
-                className="px-2.5 py-2 rounded-xl bg-[#8B4513] hover:bg-[#6E360E] text-white text-xs font-bold transition active:scale-95 cursor-pointer flex items-center gap-1"
+                className="btn-tactile px-2.5 py-2 rounded-xl bg-[#8B4513] hover:bg-[#6E360E] text-white text-xs font-bold transition cursor-pointer flex items-center gap-1 shadow-sm"
               >
                 <Info className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">Details</span>
@@ -1447,7 +1516,11 @@ export const MetroMap: React.FC<MetroMapProps> = ({
                   setShowDetailModal(false);
                 }}
                 title="Stop Tracking"
-                className="p-2 rounded-xl bg-white/5 hover:bg-white/15 text-slate-400 hover:text-white transition active:scale-95 cursor-pointer"
+                className={`btn-tactile p-2 rounded-xl transition cursor-pointer ${
+                  isDark
+                    ? 'bg-white/5 hover:bg-white/15 text-slate-400 hover:text-white'
+                    : 'bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-900'
+                }`}
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1530,22 +1603,20 @@ export const MetroMap: React.FC<MetroMapProps> = ({
               <div className="bg-slate-800/40 border border-white/5 rounded-2xl p-3">
                 <div className="text-[11px] text-slate-400 font-medium flex items-center gap-1.5 mb-1">
                   <Clock className="w-3.5 h-3.5 text-amber-400" />
-                  Estimated Impact
+                  Schedule Window
                 </div>
                 <div className="text-sm font-bold text-amber-300">
-                  {selectedMaintZone.expectedDelayMinutes > 0
-                    ? `+${selectedMaintZone.expectedDelayMinutes} mins headway delay`
-                    : 'Precautionary Speed Limit'}
+                  {selectedMaintZone.scheduleText || 'Active Maintenance Corridor'}
                 </div>
               </div>
 
               <div className="bg-slate-800/40 border border-white/5 rounded-2xl p-3">
                 <div className="text-[11px] text-slate-400 font-medium flex items-center gap-1.5 mb-1">
                   <AlertTriangle className="w-3.5 h-3.5 text-amber-400" />
-                  Corridor Speed
+                  Headway Impact
                 </div>
                 <div className="text-sm font-bold text-slate-200">
-                  {selectedMaintZone.speedRestrictionKmph} km/h Caution Zone
+                  {selectedMaintZone.headwayText || 'Adjusted headway in effect'}
                 </div>
               </div>
             </div>

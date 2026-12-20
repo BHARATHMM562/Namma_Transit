@@ -1,17 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import {
   MapPin,
-  Radio,
   ArrowRight,
   Accessibility,
-  Car,
   Bus,
-  HeartHandshake,
-  Share2,
   WifiOff,
   LocateFixed,
-  Footprints,
   Clock,
+  CreditCard,
+  BriefcaseMedical,
 } from 'lucide-react';
 import { STATIONS } from '../data/gtfsData';
 import { LINES_CONFIG, getLineColor, isStationOperational } from '../config/lines.config';
@@ -196,23 +193,23 @@ export const StationDetailView: React.FC<StationDetailViewProps> = ({
         {/* Section: Live Arrivals */}
         <div>
           <div className="flex items-center justify-between mb-3.5">
-            <h2 className="text-xl font-bold tracking-tight text-white">
+            <h2 className={`text-xl font-bold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>
               {feedState.status === 'connected' ? 'Live Platform Arrivals' : 'Scheduled Platform Arrivals'}
             </h2>
             <div
               className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-black tracking-wider uppercase border shadow-xs ${
                 !isOperational
-                  ? 'bg-slate-800 text-slate-400 border-white/10'
+                  ? isDark ? 'bg-slate-800 text-slate-400 border-white/10' : 'bg-slate-100 text-slate-600 border-slate-300'
                   : feedState.status === 'connected'
-                  ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
-                  : 'bg-amber-500/20 text-amber-300 border-amber-500/40'
+                  ? 'bg-emerald-500/20 dark:bg-emerald-500/20 light:bg-emerald-100 text-emerald-400 dark:text-emerald-300 light:text-emerald-950 border-emerald-500/30'
+                  : 'bg-amber-500/20 dark:bg-amber-500/20 light:bg-amber-100 text-amber-400 dark:text-amber-300 light:text-amber-950 border-amber-500/40'
               }`}
             >
               {!isOperational ? (
                 <span>NOT OPERATIONAL</span>
               ) : feedState.status === 'connected' ? (
                 <>
-                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-live-pulse"></span>
                   <span>LIVE GTFS-RT</span>
                 </>
               ) : (
@@ -225,8 +222,10 @@ export const StationDetailView: React.FC<StationDetailViewProps> = ({
           </div>
 
           {!isOperational ? (
-            <div className="p-6 text-center rounded-2xl bg-slate-900/60 border border-white/10 text-slate-400 text-xs space-y-1.5">
-              <div className="font-bold text-white text-sm">No Active Train Service</div>
+            <div className={`p-6 text-center rounded-2xl border text-xs space-y-1.5 ${
+              isDark ? 'bg-slate-900/60 border-white/10 text-slate-400' : 'bg-white border-slate-200 text-slate-600 shadow-sm'
+            }`}>
+              <div className={`font-bold text-sm ${isDark ? 'text-white' : 'text-slate-900'}`}>No Active Train Service</div>
               <p className="max-w-md mx-auto">
                 This station is located on a corridor currently under construction. Live train tracking and route planning will activate automatically once commercial revenue operations commence.
               </p>
@@ -235,7 +234,11 @@ export const StationDetailView: React.FC<StationDetailViewProps> = ({
             <>
               {/* Offline Fallback Notice */}
               {feedState.status === 'offline_fallback' && (
-                <div className="mb-3 p-3 rounded-2xl bg-amber-950/30 border border-amber-500/30 text-xs text-amber-200 flex items-center gap-2">
+                <div className={`mb-3 p-3 rounded-2xl border text-xs flex items-center gap-2 ${
+                  isDark
+                    ? 'bg-amber-950/30 border-amber-500/30 text-amber-200'
+                    : 'bg-amber-50 border-amber-300 text-amber-950 font-medium shadow-xs'
+                }`}>
                   <WifiOff className="w-4 h-4 text-amber-400 shrink-0" />
                   <span>GTFS-RT disconnected — displaying static baseline schedule without active delays.</span>
                 </div>
@@ -254,7 +257,11 @@ export const StationDetailView: React.FC<StationDetailViewProps> = ({
                 <div
                   key={`${platform.platformNumber}_${platform.direction}`}
                   id={`platform-card-${platform.platformNumber}`}
-                  className="relative bg-slate-900/50 backdrop-blur-lg rounded-2xl p-4 sm:p-5 shadow-xl border border-white/10 overflow-hidden transition-all hover:border-white/20 hover:bg-slate-900/60"
+                  className={`card-tactile relative backdrop-blur-lg rounded-2xl p-4 sm:p-5 shadow-xl border overflow-hidden transition-all ${
+                    isDark
+                      ? 'bg-slate-900/50 border-white/10 hover:border-white/20 hover:bg-slate-900/60'
+                      : 'bg-white border-slate-200/90 hover:border-slate-300 shadow-sm'
+                  }`}
                 >
                   {/* Left Colored Stripe */}
                   <div
@@ -262,10 +269,11 @@ export const StationDetailView: React.FC<StationDetailViewProps> = ({
                     style={{ backgroundColor: lineColor }}
                   />
 
-
                   <div className="pl-3">
                     {/* Direction label with Delay indicator */}
-                    <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider flex items-center justify-between gap-1.5 mb-1.5">
+                    <div className={`text-[11px] font-bold uppercase tracking-wider flex items-center justify-between gap-1.5 mb-1.5 ${
+                      isDark ? 'text-slate-400' : 'text-slate-500'
+                    }`}>
                       <div className="flex items-center gap-1.5">
                         <span>{platform.arrow}</span>
                         <span>{platform.direction}</span>
@@ -275,14 +283,16 @@ export const StationDetailView: React.FC<StationDetailViewProps> = ({
                         <span
                           className={`text-[10px] font-bold px-2 py-0.2 rounded-full border ${
                             isDelayed
-                              ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
-                              : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
+                              ? 'bg-amber-500/20 text-amber-300 dark:text-amber-300 light:text-amber-950 border-amber-500/40'
+                              : 'bg-emerald-500/20 text-emerald-300 dark:text-emerald-300 light:text-emerald-950 border-emerald-500/30'
                           }`}
                         >
                           {platform.delayStatusText}
                         </span>
                       ) : (
-                        <span className="text-[10px] font-bold px-2 py-0.2 rounded-full bg-slate-800 text-slate-400 border border-white/10">
+                        <span className={`text-[10px] font-bold px-2 py-0.2 rounded-full border ${
+                          isDark ? 'bg-slate-800 text-slate-400 border-white/10' : 'bg-slate-100 text-slate-600 border-slate-200'
+                        }`}>
                           Static Baseline
                         </span>
                       )}
@@ -290,40 +300,42 @@ export const StationDetailView: React.FC<StationDetailViewProps> = ({
 
                     <div className="flex items-center justify-between">
                       {/* Platform Title */}
-                      <div className="text-lg font-extrabold text-white">
+                      <div className={`text-lg font-extrabold ${isDark ? 'text-white' : 'text-slate-900'}`}>
                         Platform {platform.platformNumber}
                       </div>
 
                       {/* Arrival Badge */}
                       <div className="flex flex-col items-end">
                         <div
-                          className={`px-3 py-1 rounded-xl text-xs font-bold font-mono tracking-tight shadow-md backdrop-blur-md border ${
+                          className={`px-3 py-1 rounded-xl text-xs font-bold font-mono tracking-tight shadow-md backdrop-blur-md border tabular-nums ${
                             isArriving ? 'animate-pulse' : ''
                           }`}
                           style={{
                             backgroundColor: !platform.isLiveRT
-                              ? 'rgba(30, 41, 59, 0.8)'
+                              ? isDark ? 'rgba(30, 41, 59, 0.8)' : '#f1f5f9'
                               : `${lineColor}25`,
-                            color: !platform.isLiveRT ? '#cbd5e1' : lineColor,
+                            color: !platform.isLiveRT ? (isDark ? '#cbd5e1' : '#0f172a') : (isDark ? lineColor : '#000000'),
                             borderColor: !platform.isLiveRT
-                              ? 'rgba(255, 255, 255, 0.1)'
+                              ? isDark ? 'rgba(255, 255, 255, 0.1)' : '#cbd5e1'
                               : `${lineColor}50`,
                           }}
                         >
                           {platform.statusBadge}
                         </div>
-                        <span className="text-[11px] text-slate-400 mt-1 font-medium">
+                        <span className={`text-[11px] mt-1 font-medium tabular-nums ${
+                          isDark ? 'text-slate-400' : 'text-slate-600'
+                        }`}>
                           {platform.subsequentArrivalMinutes > 0
                             ? `Next: ${platform.subsequentArrivalMinutes} mins`
                             : 'No active service'}
                         </span>
                       </div>
-
                     </div>
 
-
                     {/* Horizontal Progress Bar */}
-                    <div className="mt-3.5 w-full bg-slate-800/80 h-1.5 rounded-full overflow-hidden border border-white/5">
+                    <div className={`mt-3.5 w-full h-1.5 rounded-full overflow-hidden border ${
+                      isDark ? 'bg-slate-800/80 border-white/5' : 'bg-slate-200 border-slate-300/60'
+                    }`}>
                       <div
                         className="h-full rounded-full transition-all duration-1000 shadow-xs"
                         style={{
@@ -332,7 +344,6 @@ export const StationDetailView: React.FC<StationDetailViewProps> = ({
                         }}
                       />
                     </div>
-
                   </div>
                 </div>
               );
@@ -346,16 +357,18 @@ export const StationDetailView: React.FC<StationDetailViewProps> = ({
         {(() => {
           const stnTimings = timingsService.getStationDayTimings(currentStationId);
           return (
-            <div className="bg-slate-900/50 backdrop-blur-lg rounded-3xl p-5 shadow-xl border border-white/10 space-y-3.5">
+            <div className={`backdrop-blur-lg rounded-3xl p-5 shadow-xl border space-y-3.5 ${
+              isDark ? 'bg-slate-900/50 border-white/10' : 'bg-white border-slate-200 shadow-sm'
+            }`}>
               <div className="flex items-center justify-between flex-wrap gap-2">
                 <div className="flex items-center gap-2">
                   <Clock className="w-5 h-5 text-purple-400" />
-                  <h2 className="text-base sm:text-lg font-black text-white">
+                  <h2 className={`text-base sm:text-lg font-black ${isDark ? 'text-white' : 'text-slate-900'}`}>
                     First & Last Train Timings
                   </h2>
                 </div>
-                <span className="text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/30 flex items-center gap-1">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                <span className="text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-purple-500/20 text-purple-300 dark:text-purple-300 light:text-purple-950 border border-purple-500/30 flex items-center gap-1">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-live-pulse" />
                   <span>Today: {stnTimings.dayName}</span>
                 </span>
               </div>
@@ -364,7 +377,9 @@ export const StationDetailView: React.FC<StationDetailViewProps> = ({
                 {stnTimings.directions.map((dir, idx) => (
                   <div
                     key={`${dir.lineId}_${idx}`}
-                    className="p-3.5 bg-slate-950/60 rounded-2xl border border-white/10 relative overflow-hidden"
+                    className={`p-3.5 rounded-2xl border relative overflow-hidden ${
+                      isDark ? 'bg-slate-950/60 border-white/10' : 'bg-slate-50 border-slate-200/90 shadow-xs'
+                    }`}
                   >
                     <div
                       className="absolute left-0 top-0 bottom-0 w-1.5"
@@ -372,7 +387,7 @@ export const StationDetailView: React.FC<StationDetailViewProps> = ({
                     />
                     <div className="pl-1.5">
                       <div className="flex items-center justify-between text-xs mb-1.5">
-                        <span className="font-extrabold text-white">{dir.directionName}</span>
+                        <span className={`font-extrabold ${isDark ? 'text-white' : 'text-slate-900'}`}>{dir.directionName}</span>
                         <span
                           className="text-[9px] font-black uppercase px-2 py-0.2 rounded text-white"
                           style={{ backgroundColor: dir.lineColor }}
@@ -380,14 +395,16 @@ export const StationDetailView: React.FC<StationDetailViewProps> = ({
                           {dir.lineName}
                         </span>
                       </div>
-                      <div className="grid grid-cols-2 gap-2 pt-2 border-t border-white/10 text-xs">
+                      <div className={`grid grid-cols-2 gap-2 pt-2 border-t text-xs ${
+                        isDark ? 'border-white/10' : 'border-slate-200'
+                      }`}>
                         <div>
-                          <div className="text-[10px] font-bold text-slate-400 uppercase">First Train</div>
-                          <div className="font-extrabold text-emerald-400 text-sm mt-0.5">{dir.firstTrain}</div>
+                          <div className={`text-[10px] font-bold uppercase ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>First Train</div>
+                          <div className={`font-extrabold text-sm mt-0.5 tabular-nums ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>{dir.firstTrain}</div>
                         </div>
                         <div>
-                          <div className="text-[10px] font-bold text-slate-400 uppercase">Last Train</div>
-                          <div className="font-extrabold text-purple-300 text-sm mt-0.5">{dir.lastTrain}</div>
+                          <div className={`text-[10px] font-bold uppercase ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Last Train</div>
+                          <div className={`font-extrabold text-sm mt-0.5 tabular-nums ${isDark ? 'text-purple-400' : 'text-purple-800'}`}>{dir.lastTrain}</div>
                         </div>
                       </div>
                     </div>
@@ -400,51 +417,76 @@ export const StationDetailView: React.FC<StationDetailViewProps> = ({
 
         {/* Section: Station Facilities */}
         <div>
-          <h2 className="text-lg font-bold tracking-tight text-white mb-3.5">
+          <h2 className={`text-lg font-bold tracking-tight mb-3.5 ${isDark ? 'text-white' : 'text-slate-900'}`}>
             Station Facilities
           </h2>
 
           <div className="grid grid-cols-3 sm:grid-cols-4 gap-3">
-            {/* Parking */}
-            <div className="bg-slate-900/50 backdrop-blur-lg rounded-2xl p-4 border border-white/10 shadow-lg flex flex-col items-center justify-center text-center hover:border-white/20 transition-colors">
-              <div className="w-12 h-12 rounded-2xl bg-purple-500/20 text-purple-300 border border-purple-500/30 flex items-center justify-center font-black text-lg mb-2 shadow-inner">
-                P
-              </div>
-              <span className="text-xs font-bold text-slate-200">Parking</span>
-              <span className="text-[10px] text-slate-400">2 & 4 Wheelers</span>
-            </div>
+            {station.facilities.map((facility) => {
+              let icon: React.ReactNode;
+              let title = '';
+              let subtitle = '';
 
-            {/* Lift */}
-            <div className="bg-slate-900/50 backdrop-blur-lg rounded-2xl p-4 border border-white/10 shadow-lg flex flex-col items-center justify-center text-center hover:border-white/20 transition-colors">
-              <div className="w-12 h-12 rounded-2xl bg-purple-500/20 text-purple-300 border border-purple-500/30 flex items-center justify-center mb-2 shadow-inner">
-                <Accessibility className="w-6 h-6 stroke-[2.2]" />
-              </div>
-              <span className="text-xs font-bold text-slate-200">Lift / Elevator</span>
-              <span className="text-[10px] text-slate-400">All Platforms</span>
-            </div>
+              switch (facility) {
+                case 'parking':
+                  icon = <span className="font-black text-lg">P</span>;
+                  title = 'Parking';
+                  subtitle = '2 & 4 Wheelers';
+                  break;
+                case 'lift':
+                  icon = <Accessibility className="w-6 h-6 stroke-[2.2]" />;
+                  title = 'Lift / Elevator';
+                  subtitle = 'All Platforms';
+                  break;
+                case 'restrooms':
+                  icon = (
+                    <svg className="w-6 h-6 stroke-[2.2]" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                      <path d="M7 21v-4a2 2 0 0 1 2-2h0a2 2 0 0 1 2 2v4" />
+                      <path d="M17 21v-4a2 2 0 0 0-2-2h0a2 2 0 0 0-2 2v4" />
+                      <circle cx="9" cy="5" r="2" />
+                      <circle cx="15" cy="5" r="2" />
+                    </svg>
+                  );
+                  title = 'Restrooms';
+                  subtitle = 'Concourse Level';
+                  break;
+                case 'feederBus':
+                  icon = <Bus className="w-6 h-6 stroke-[2.2]" />;
+                  title = 'BMTC Feeder';
+                  subtitle = 'Bay 1 & 2';
+                  break;
+                case 'atm':
+                  icon = <CreditCard className="w-6 h-6 stroke-[2.2]" />;
+                  title = 'ATM';
+                  subtitle = 'Concourse Level';
+                  break;
+                case 'firstAid':
+                  icon = <BriefcaseMedical className="w-6 h-6 stroke-[2.2]" />;
+                  title = 'First Aid';
+                  subtitle = 'Station Control';
+                  break;
+                case 'wheelchair':
+                  icon = <Accessibility className="w-6 h-6 stroke-[2.2]" />;
+                  title = 'Wheelchair';
+                  subtitle = 'Step-free Access';
+                  break;
+              }
 
-            {/* Restrooms */}
-            <div className="bg-slate-900/50 backdrop-blur-lg rounded-2xl p-4 border border-white/10 shadow-lg flex flex-col items-center justify-center text-center hover:border-white/20 transition-colors">
-              <div className="w-12 h-12 rounded-2xl bg-purple-500/20 text-purple-300 border border-purple-500/30 flex items-center justify-center mb-2 shadow-inner">
-                <svg className="w-6 h-6 stroke-[2.2]" viewBox="0 0 24 24" fill="none" stroke="currentColor">
-                  <path d="M7 21v-4a2 2 0 0 1 2-2h0a2 2 0 0 1 2 2v4" />
-                  <path d="M17 21v-4a2 2 0 0 0-2-2h0a2 2 0 0 0-2 2v4" />
-                  <circle cx="9" cy="5" r="2" />
-                  <circle cx="15" cy="5" r="2" />
-                </svg>
-              </div>
-              <span className="text-xs font-bold text-slate-200">Restrooms</span>
-              <span className="text-[10px] text-slate-400">Concourse Level</span>
-            </div>
-
-            {/* Feeder Bus */}
-            <div className="bg-slate-900/50 backdrop-blur-lg rounded-2xl p-4 border border-white/10 shadow-lg flex flex-col items-center justify-center text-center hover:border-white/20 transition-colors">
-              <div className="w-12 h-12 rounded-2xl bg-purple-500/20 text-purple-300 border border-purple-500/30 flex items-center justify-center mb-2 shadow-inner">
-                <Bus className="w-6 h-6 stroke-[2.2]" />
-              </div>
-              <span className="text-xs font-bold text-slate-200">BMTC Feeder</span>
-              <span className="text-[10px] text-slate-400">Bay 1 & 2</span>
-            </div>
+              return (
+                <div
+                  key={facility}
+                  className={`card-tactile backdrop-blur-lg rounded-2xl p-4 border shadow-lg flex flex-col items-center justify-center text-center transition-all ${
+                    isDark ? 'bg-slate-900/50 border-white/10 hover:border-white/20' : 'bg-white border-slate-200 hover:border-slate-300 shadow-sm'
+                  }`}
+                >
+                  <div className="w-12 h-12 rounded-2xl bg-purple-500/20 text-purple-300 dark:text-purple-300 light:text-purple-900 border border-purple-500/30 flex items-center justify-center mb-2 shadow-inner">
+                    {icon}
+                  </div>
+                  <span className={`text-xs font-bold ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>{title}</span>
+                  <span className={`text-[10px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{subtitle}</span>
+                </div>
+              );
+            })}
           </div>
         </div>
       </div>

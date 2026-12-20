@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { ChevronDown, Search, Check, X, MapPin, AlertCircle } from 'lucide-react';
 import { STATIONS } from '../data/gtfsData';
 import { LINES_CONFIG, getLineColor, getAllLines, isStationOperational } from '../config/lines.config';
-import { settingsService } from '../services/settingsService';
+import { useTheme } from '../context/ThemeContext';
 import { LineId } from '../types';
 
 interface GlassStationSelectProps {
@@ -31,19 +31,11 @@ export const GlassStationSelect: React.FC<GlassStationSelectProps> = ({
   const [isOpen, setIsOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedLineFilter, setSelectedLineFilter] = useState<string>('all');
-  const [isDark, setIsDark] = useState<boolean>(settingsService.isDark());
+  const { isDark } = useTheme();
   const dropdownRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   const selectedStation = STATIONS[value];
-
-  // Subscribe to theme changes
-  useEffect(() => {
-    const unsub = settingsService.subscribe(() => {
-      setIsDark(settingsService.isDark());
-    });
-    return () => unsub();
-  }, []);
 
   // Close on click outside or Escape
   useEffect(() => {

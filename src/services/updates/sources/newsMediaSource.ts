@@ -59,7 +59,7 @@ export class NewsMediaSource implements UpdateFetcher {
         category: 'station_amenities',
         importanceLevel: 'standard',
         lineId: 'purple',
-        affectedStationIds: ['kr_puram', 'baiyappanahalli'],
+        affectedStationIds: ['kr_pura', 'baiyappanahalli'],
         isServiceImpacting: false,
       },
       {

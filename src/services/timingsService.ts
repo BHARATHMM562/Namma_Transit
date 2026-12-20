@@ -1,4 +1,4 @@
-import { LINES_CONFIG, getOperationalLines, getLineColor } from '../config/lines.config';
+import { LINES_CONFIG, getOperationalLines, isLineCurrentlyOperational } from '../config/lines.config';
 import { STATIONS } from '../data/gtfsData';
 import { LineStatus } from '../types';
 
@@ -113,7 +113,10 @@ class TimingsService {
       interchangeName = 'Jayadeva Hospital';
       interchangeStnId = 'jayadeva_hospital';
     } else if (lineId === 'pink') {
-      interchangeName = 'MG Road / Jayadeva';
+      interchangeName = 'Jayadeva Hospital';
+      interchangeStnId = 'jayadeva_hospital';
+    } else if (lineId === 'pink_underground') {
+      interchangeName = 'MG Road';
       interchangeStnId = 'mg_road';
     } else if (lineId === 'blue') {
       interchangeName = 'KR Pura Interchange';
@@ -169,28 +172,44 @@ class TimingsService {
       };
     }
 
-    // Service start & end times for operational lines
-    let firstOriginHour = 5.0; // 05:00 AM
-    if (isSunday) {
-      firstOriginHour = 7.0; // 07:00 AM on Sundays
-    } else if (lineId === 'yellow') {
-      firstOriginHour = 5.5; // 05:30 AM on Yellow
-    }
+    // Service start & end times aligned with lines.config.ts and gtfsScheduleService (2.0 min/stop)
+    let firstOriginFwdMins = 5 * 60; // 05:00 AM
+    let firstOriginBwdMins = 5 * 60; // 05:00 AM
+    let lastOriginFwdMins = 23 * 60 + 30; // 23:30 PM
+    let lastOriginBwdMins = 23 * 60 + 30; // 23:30 PM
 
-    const firstOriginMins = Math.round(firstOriginHour * 60);
-    const lastOriginMins = 23 * 60; // 11:00 PM (23:00)
+    if (lineId === 'pink') {
+      const isTodayMonday = !forcedDay && new Date().getDay() === 1;
+      firstOriginFwdMins = isSunday ? 7 * 60 : isTodayMonday ? 4 * 60 + 55 : 6 * 60;
+      firstOriginBwdMins = isSunday ? 7 * 60 : isTodayMonday ? 5 * 60 : 6 * 60;
+      lastOriginFwdMins = 22 * 60 + 50; // 10:50 PM from Kalena Agrahara
+      lastOriginBwdMins = 22 * 60 + 54; // 10:54 PM from S.G. Palya
+    } else if (isSunday) {
+      firstOriginFwdMins = 7 * 60; // 07:00 AM on Sundays
+      firstOriginBwdMins = 7 * 60;
+    } else if (lineId === 'yellow') {
+      firstOriginFwdMins = 5 * 60 + 30; // 05:30 AM on Yellow
+      firstOriginBwdMins = 5 * 60 + 30;
+      lastOriginFwdMins = 23 * 60; // 23:00 Yellow
+      lastOriginBwdMins = 23 * 60;
+    }
 
     const stnList = config.stations;
     const interchangeIdx = stnList.indexOf(interchangeStnId);
-    const hopMinutesFwd = interchangeIdx >= 0 ? Math.round(interchangeIdx * 2.2) : 25;
-    const hopMinutesBwd = interchangeIdx >= 0 ? Math.round((stnList.length - 1 - interchangeIdx) * 2.2) : 25;
+    const hopMinutesFwd = interchangeIdx >= 0 ? Math.round(interchangeIdx * 2.0) : 25;
+    const hopMinutesBwd = interchangeIdx >= 0 ? Math.round((stnList.length - 1 - interchangeIdx) * 2.0) : 25;
 
-    // First train at interchange
-    const firstInterchangeMinsFwd = firstOriginMins + hopMinutesFwd;
-    const firstInterchangeMinsBwd = firstOriginMins + hopMinutesBwd;
+    // First & last train at interchange derived from origin dispatch + hop duration
+    const firstInterchangeMinsFwd = firstOriginFwdMins + hopMinutesFwd;
+    const firstInterchangeMinsBwd = firstOriginBwdMins + hopMinutesBwd;
+    const lastInterchangeMinsFwd = lastOriginFwdMins + hopMinutesFwd;
+    const lastInterchangeMinsBwd = lastOriginBwdMins + hopMinutesBwd;
 
-    // Last train at interchange (4-way synchronized departure at 23:35 / 11:35 PM on Purple & Green)
-    const lastInterchangeMins = lineId === 'yellow' ? 23 * 60 + 20 : 23 * 60 + 35; // 11:35 PM (23:35)
+    const formatWith24 = (totalMinutes: number): string => {
+      const h24 = Math.floor(totalMinutes / 60) % 24;
+      const m = totalMinutes % 60;
+      return `${this.formatMinsTo12(totalMinutes)} (${String(h24).padStart(2, '0')}:${String(m).padStart(2, '0')})`;
+    };
 
     // Direction 1: Side A (Towards End Terminus, starting from Start Terminus)
     const dirA: DirectionScheduleDetail = {
@@ -200,11 +219,11 @@ class TimingsService {
       originStationName: startStnName,
       destinationStationId: endStnId,
       destinationStationName: endStnName,
-      firstTrainFromOrigin: this.formatMinsTo12(firstOriginMins),
+      firstTrainFromOrigin: this.formatMinsTo12(firstOriginFwdMins),
       firstTrainInterchange: this.formatMinsTo12(firstInterchangeMinsFwd),
       interchangeName,
-      lastTrainFromOrigin: '11:00 PM (23:00)',
-      lastTrainInterchange: `${this.formatMinsTo12(lastInterchangeMins)} (${Math.floor(lastInterchangeMins / 60)}:${String(lastInterchangeMins % 60).padStart(2, '0')})`,
+      lastTrainFromOrigin: formatWith24(lastOriginFwdMins),
+      lastTrainInterchange: formatWith24(lastInterchangeMinsFwd),
     };
 
     // Direction 2: Side B (Towards Start Terminus, starting from End Terminus)
@@ -215,23 +234,51 @@ class TimingsService {
       originStationName: endStnName,
       destinationStationId: startStnId,
       destinationStationName: startStnName,
-      firstTrainFromOrigin: this.formatMinsTo12(firstOriginMins),
+      firstTrainFromOrigin: this.formatMinsTo12(firstOriginBwdMins),
       firstTrainInterchange: this.formatMinsTo12(firstInterchangeMinsBwd),
       interchangeName,
-      lastTrainFromOrigin: '11:00 PM (23:00)',
-      lastTrainInterchange: `${this.formatMinsTo12(lastInterchangeMins)} (${Math.floor(lastInterchangeMins / 60)}:${String(lastInterchangeMins % 60).padStart(2, '0')})`,
+      lastTrainFromOrigin: formatWith24(lastOriginBwdMins),
+      lastTrainInterchange: formatWith24(lastInterchangeMinsBwd),
     };
 
     // Headways based on official BMRCL timetable data
-    let peakHeadway = isSunday ? '8 - 10 mins' : isSaturday ? '6 - 7 mins' : lineId === 'purple' ? '3.5 - 4.5 mins' : lineId === 'green' ? '4.5 mins' : '6 mins';
-    let nonPeakHeadway = isSunday ? '8 - 10 mins' : isSaturday ? '8 - 10 mins' : lineId === 'purple' ? '8 - 10 mins' : lineId === 'green' ? '8.5 - 10 mins' : '10 mins';
-    let nightHeadway = '15 mins (22:01–23:30)';
+    let peakHeadway = isSunday
+      ? lineId === 'pink' ? '10 mins' : '8 - 10 mins'
+      : lineId === 'pink'
+      ? '8 mins'
+      : isSaturday
+      ? '6 - 7 mins'
+      : lineId === 'purple'
+      ? '3.5 - 4.5 mins'
+      : lineId === 'green'
+      ? '4.5 mins'
+      : '6 mins';
+    let nonPeakHeadway = isSunday
+      ? lineId === 'pink' ? '10 mins' : '8 - 10 mins'
+      : lineId === 'pink'
+      ? '10 mins'
+      : isSaturday
+      ? '8 - 10 mins'
+      : lineId === 'purple'
+      ? '8 - 10 mins'
+      : lineId === 'green'
+      ? '8.5 - 10 mins'
+      : '10 mins';
+    let nightHeadway = lineId === 'pink'
+      ? '10 mins (20:00–22:54)'
+      : lineId === 'yellow'
+      ? '15 mins (22:00–23:00)'
+      : '15 mins (22:01–23:30)';
 
-    const serviceWindowText = `${this.formatMinsTo12(firstOriginMins)} - 11:35 PM`;
+    const serviceWindowText = `${this.formatMinsTo12(firstOriginFwdMins)} - ${this.formatMinsTo12(lastOriginBwdMins)}`;
 
     let notes = '';
     if (isSunday) {
-      notes = '⚠️ Sunday revenue service starts at 07:00 AM (2 hours later than weekdays). Final connecting trains depart Majestic at 11:35 PM.';
+      notes = lineId === 'pink'
+        ? '⚠️ Sunday service starts at 07:00 AM with 10-minute frequency across all 6 elevated stations (Kalena Agrahara ⇄ S.G. Palya).'
+        : '⚠️ Sunday revenue service starts at 07:00 AM (2 hours later than weekdays). Final connecting trains depart Majestic at 11:35 PM.';
+    } else if (lineId === 'pink') {
+      notes = 'Phase 1 elevated stretch (Kalena Agrahara ⇄ S.G. Palya) is operational with Yellow Line interchange at Jayadeva Hospital. Mondays start early at 04:55 AM (Kalena Agrahara) / 05:00 AM (S.G. Palya).';
     } else if (lineId === 'purple') {
       notes = 'Short-loop shuttle trips operate between Garudacharpalya / Baiyappanahalli and Majestic during morning & evening peak rush hours.';
     } else if (lineId === 'green') {
@@ -298,17 +345,21 @@ class TimingsService {
 
     for (const lineId of stn.lines) {
       const cfg = LINES_CONFIG[lineId];
-      if (!cfg) continue;
+      if (!cfg || !isLineCurrentlyOperational(cfg)) continue;
 
       const lineStations = cfg.stations;
       const stnIdx = lineStations.indexOf(stationId);
       const totalStns = lineStations.length;
-      const offsetMinutesFromStart = stnIdx >= 0 ? Math.round(stnIdx * 2.1) : 0;
-      const offsetMinutesFromEnd = stnIdx >= 0 ? Math.round((totalStns - 1 - stnIdx) * 2.1) : 0;
+      const offsetMinutesFromStart = stnIdx >= 0 ? Math.round(stnIdx * 2.0) : 0;
+      const offsetMinutesFromEnd = stnIdx >= 0 ? Math.round((totalStns - 1 - stnIdx) * 2.0) : 0;
 
-      // Base start hours
-      let baseStartHour = isSunday ? 7 : lineId === 'yellow' ? 5.5 : lineId === 'blue' ? 4 : 5;
-      const baseEndHour = 23; // 11:00 PM
+      // Base start/end hours aligned with gtfsScheduleService
+      const baseStartHour = lineId === 'pink'
+        ? isSunday ? 7 : 6
+        : isSunday ? 7 : lineId === 'yellow' ? 5.5 : 5;
+      const baseEndHour = lineId === 'pink'
+        ? 22 + 50 / 60
+        : lineId === 'yellow' ? 23 : 23.5;
 
       const formatCalculatedTime = (baseH: number, offsetM: number): string => {
         const totalMinutes = Math.round(baseH * 60 + offsetM);
@@ -327,8 +378,12 @@ class TimingsService {
       const firstTrainDir2 = formatCalculatedTime(baseStartHour, offsetMinutesFromEnd);
       const lastTrainDir2 = formatCalculatedTime(baseEndHour, offsetMinutesFromEnd);
 
-      const peakFreq = isSunday ? '8 - 10m' : lineId === 'purple' ? '3.5 - 4.5m' : lineId === 'green' ? '4.5m' : '6m';
-      const nonPeakFreq = isSunday ? '10m' : lineId === 'purple' ? '8 - 10m' : lineId === 'green' ? '8.5 - 10m' : '10m';
+      const peakFreq = isSunday
+        ? lineId === 'pink' ? '10m' : '8 - 10m'
+        : lineId === 'pink' ? '8m'
+        : lineId === 'purple' ? '3.5 - 4.5m'
+        : lineId === 'green' ? '4.5m' : '6m';
+      const nonPeakFreq = isSunday ? '10m' : lineId === 'pink' ? '10m' : lineId === 'purple' ? '8 - 10m' : lineId === 'green' ? '8.5 - 10m' : '10m';
 
       directions.push({
         lineId,

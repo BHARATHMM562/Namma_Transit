@@ -52,8 +52,7 @@ interface MoreViewProps {
 
 export const MoreView: React.FC<MoreViewProps> = ({ initialTab = 'settings', onPlanTrip, onSelectStation }) => {
   const [activeTab, setActiveTab] = useState<'settings' | 'options' | 'timings' | 'gtfs' | 'network-status'>(initialTab);
-  const { isDark, tokens, setTheme: setAppTheme, themeMode } = useTheme();
-  const [settings, setSettings] = useState<AppSettings>(settingsService.getSettings());
+  const { isDark, tokens, setTheme: setAppTheme, themeMode, settings } = useTheme();
   const [userLocState, setUserLocState] = useState<UserLocationState>(userLocationService.getState());
 
   // Day filter for Operating Timings ('auto' | 'weekday' | 'saturday' | 'sunday')
@@ -65,7 +64,7 @@ export const MoreView: React.FC<MoreViewProps> = ({ initialTab = 'settings', onP
   const [announcements, setAnnouncements] = useState<NetworkAlert[]>(liveAlertsService.getAlerts());
   const [staticMeta, setStaticMeta] = useState<GTFSStaticMetadata>(gtfsStaticService.getMetadata());
   const [feedState, setFeedState] = useState<GTFSRealtimeFeedState>(gtfsRealtimeService.getFeedState());
-  const [networkLines, setNetworkLines] = useState(getAllLines(settingsService.isDark()));
+  const [networkLines, setNetworkLines] = useState(() => getAllLines(settingsService.isDark()));
   const [isCheckingStatic, setIsCheckingStatic] = useState(false);
   const [staticCheckMessage, setStaticCheckMessage] = useState<string | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -76,11 +75,14 @@ export const MoreView: React.FC<MoreViewProps> = ({ initialTab = 'settings', onP
   const [isAddStationOpen, setIsAddStationOpen] = useState(false);
   const [stationSearchQuery, setStationSearchQuery] = useState('');
 
+  // Defer heavy networkLines calculation so it never blocks theme switches
   useEffect(() => {
-    const unsubSettings = settingsService.subscribe(() => {
-      setSettings(settingsService.getSettings());
-      setNetworkLines(getAllLines(settingsService.isDark()));
-    });
+    if (activeTab === 'network-status') {
+      setNetworkLines(getAllLines(isDark));
+    }
+  }, [isDark, activeTab]);
+
+  useEffect(() => {
     const unsubLoc = userLocationService.subscribe(() => {
       setUserLocState(userLocationService.getState());
     });
@@ -102,7 +104,6 @@ export const MoreView: React.FC<MoreViewProps> = ({ initialTab = 'settings', onP
     });
 
     return () => {
-      unsubSettings();
       unsubLoc();
       unsubAlerts();
       unsubStatic();
@@ -218,12 +219,12 @@ export const MoreView: React.FC<MoreViewProps> = ({ initialTab = 'settings', onP
                   { id: 'system', label: 'System Auto', icon: Laptop },
                 ].map((t) => {
                   const Icon = t.icon;
-                  const isSelected = settings.theme === t.id;
+                  const isSelected = themeMode === t.id;
                   return (
                     <button
                       key={t.id}
                       onClick={() => handleSetTheme(t.id as ThemeMode)}
-                      className={`p-3 rounded-2xl flex flex-col items-center gap-2 text-xs transition-all border cursor-pointer ${
+                      className={`btn-tactile p-3 rounded-2xl flex flex-col items-center gap-2 text-xs border cursor-pointer ${
                         isSelected
                           ? isDark
                             ? 'bg-purple-600/35 border-purple-400/50 text-white font-extrabold shadow-md shadow-purple-600/20'
@@ -345,7 +346,7 @@ export const MoreView: React.FC<MoreViewProps> = ({ initialTab = 'settings', onP
                 <button
                   id="btn-open-timings"
                   onClick={() => setActiveTab('timings')}
-                  className={`w-full p-4.5 flex items-center justify-between transition-colors text-left group cursor-pointer ${
+                  className={`w-full p-4.5 flex items-center justify-between transition-colors text-left group cursor-pointer btn-tactile ${
                     isDark ? 'hover:bg-white/5' : 'hover:bg-slate-50'
                   }`}
                 >
@@ -375,14 +376,14 @@ export const MoreView: React.FC<MoreViewProps> = ({ initialTab = 'settings', onP
                       </div>
                     </div>
                   </div>
-                  <ChevronRight className={`w-5 h-5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`} />
+                  <ChevronRight className={`w-5 h-5 transition-transform group-hover:translate-x-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`} />
                 </button>
 
                 {/* 2. Live Network Line Status */}
                 <button
                   id="btn-open-network-status"
                   onClick={() => setActiveTab('network-status')}
-                  className={`w-full p-4.5 flex items-center justify-between transition-colors text-left group cursor-pointer ${
+                  className={`w-full p-4.5 flex items-center justify-between transition-colors text-left group cursor-pointer btn-tactile ${
                     isDark ? 'hover:bg-white/5' : 'hover:bg-slate-50'
                   }`}
                 >
@@ -413,14 +414,14 @@ export const MoreView: React.FC<MoreViewProps> = ({ initialTab = 'settings', onP
                       </div>
                     </div>
                   </div>
-                  <ChevronRight className={`w-5 h-5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`} />
+                  <ChevronRight className={`w-5 h-5 transition-transform group-hover:translate-x-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`} />
                 </button>
 
                 {/* 3. GTFS Static Data & Hybrid Pipeline */}
                 <button
                   id="btn-open-gtfs-registry"
                   onClick={() => setActiveTab('gtfs')}
-                  className={`w-full p-4.5 flex items-center justify-between transition-colors text-left group cursor-pointer ${
+                  className={`w-full p-4.5 flex items-center justify-between transition-colors text-left group cursor-pointer btn-tactile ${
                     isDark ? 'hover:bg-white/5' : 'hover:bg-slate-50'
                   }`}
                 >
@@ -450,7 +451,7 @@ export const MoreView: React.FC<MoreViewProps> = ({ initialTab = 'settings', onP
                       </div>
                     </div>
                   </div>
-                  <ChevronRight className={`w-5 h-5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`} />
+                  <ChevronRight className={`w-5 h-5 transition-transform group-hover:translate-x-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`} />
                 </button>
               </div>
             </div>
@@ -636,11 +637,11 @@ export const MoreView: React.FC<MoreViewProps> = ({ initialTab = 'settings', onP
 
             <div className="flex items-center justify-between flex-wrap gap-2">
               <div>
-                <h2 className="text-lg font-black text-white flex items-center gap-2">
-                  <Activity className="w-5 h-5 text-emerald-400" />
+                <h2 className={`text-lg font-black flex items-center gap-2 ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                  <Activity className={`w-5 h-5 ${isDark ? 'text-emerald-400' : 'text-emerald-600'}`} />
                   <span>Live Network Line Status</span>
                 </h2>
-                <p className="text-xs text-slate-400 mt-0.5">
+                <p className={`text-xs mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
                   Real-time operational health, delay badges, and maintenance sectors
                 </p>
               </div>
@@ -649,7 +650,11 @@ export const MoreView: React.FC<MoreViewProps> = ({ initialTab = 'settings', onP
                 id="btn-refresh-status"
                 onClick={handleManualRefresh}
                 disabled={isRefreshing}
-                className="p-2.5 rounded-2xl bg-slate-800/60 hover:bg-slate-700/70 text-slate-300 hover:text-white border border-white/10 shadow-lg backdrop-blur-xl transition-all cursor-pointer"
+                className={`p-2.5 rounded-2xl border shadow-lg backdrop-blur-xl transition-all cursor-pointer ${
+                  isDark
+                    ? 'bg-slate-800/60 hover:bg-slate-700/70 text-slate-300 hover:text-white border-white/10'
+                    : 'bg-white/90 hover:bg-slate-100 text-slate-700 hover:text-slate-900 border-slate-300 shadow-sm'
+                }`}
                 title="Refresh Live Status"
               >
                 <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin text-purple-400' : ''}`} />
@@ -668,9 +673,13 @@ export const MoreView: React.FC<MoreViewProps> = ({ initialTab = 'settings', onP
                     key={line.id}
                     id={`status-card-${line.id}`}
                     className={`relative rounded-2xl p-4 sm:p-5 shadow-xl border overflow-hidden flex items-center justify-between transition-all ${
-                      isUpcoming
-                        ? 'bg-slate-900/30 backdrop-blur-md border-white/5 opacity-80'
-                        : 'bg-slate-900/50 backdrop-blur-lg border-white/10 hover:border-white/20'
+                      isDark
+                        ? isUpcoming
+                          ? 'bg-slate-900/30 backdrop-blur-md border-white/5 opacity-80'
+                          : 'bg-slate-900/50 backdrop-blur-lg border-white/10 hover:border-white/20'
+                        : isUpcoming
+                        ? 'bg-slate-50 border-slate-200 opacity-85 shadow-sm'
+                        : 'bg-white border-slate-200 hover:border-slate-300 shadow-sm'
                     }`}
                   >
                     <div
@@ -694,20 +703,26 @@ export const MoreView: React.FC<MoreViewProps> = ({ initialTab = 'settings', onP
                       </div>
                       <div>
                         <div className="flex items-center gap-2 flex-wrap">
-                          <h3 className="text-lg font-bold text-white">{line.name}</h3>
+                          <h3 className={`text-lg font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>{line.name}</h3>
                           {isUpcoming ? (
-                            <span className="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold uppercase tracking-wider bg-slate-800 text-slate-400 border border-white/10 shadow-xs">
+                            <span className={`px-2 py-0.5 rounded-md text-[10px] font-mono font-bold uppercase tracking-wider border shadow-xs ${
+                              isDark ? 'bg-slate-800 text-slate-400 border-white/10' : 'bg-slate-100 text-slate-600 border-slate-300'
+                            }`}>
                               NOT OPERATIONAL • UPCOMING
                             </span>
                           ) : (
                             <>
                               {hasDelay && (
-                                <span className="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold uppercase tracking-wider bg-amber-500/20 text-amber-300 border border-amber-500/40 shadow-xs">
+                                <span className={`px-2 py-0.5 rounded-md text-[10px] font-mono font-bold uppercase tracking-wider border shadow-xs ${
+                                  isDark ? 'bg-amber-500/20 text-amber-300 border-amber-500/40' : 'bg-amber-100 text-amber-900 border-amber-300'
+                                }`}>
                                   REGULATED
                                 </span>
                               )}
                               {hasMaint && (
-                                <span className="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold uppercase tracking-wider bg-amber-500/20 text-amber-300 border border-amber-500/40 shadow-xs">
+                                <span className={`px-2 py-0.5 rounded-md text-[10px] font-mono font-bold uppercase tracking-wider border shadow-xs ${
+                                  isDark ? 'bg-amber-500/20 text-amber-300 border-amber-500/40' : 'bg-amber-100 text-amber-900 border-amber-300'
+                                }`}>
                                   MAINTENANCE
                                 </span>
                               )}
@@ -716,25 +731,25 @@ export const MoreView: React.FC<MoreViewProps> = ({ initialTab = 'settings', onP
                         </div>
                         <div className="flex items-center gap-1.5 text-xs font-semibold mt-0.5">
                           {isUpcoming ? (
-                            <span className="text-slate-400">
+                            <span className={isDark ? 'text-slate-400' : 'text-slate-600'}>
                               {line.serviceStartDate
                                 ? `Opening target: ${new Date(line.serviceStartDate).toLocaleDateString(undefined, { month: 'short', year: 'numeric' })} • Phase 2/3`
                                 : 'Under construction • Commercial trials pending'}
                             </span>
                           ) : hasDelay ? (
                             <>
-                              <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
-                              <span className="text-amber-400">Headway adjustment active</span>
+                              <AlertTriangle className={`w-4 h-4 shrink-0 ${isDark ? 'text-amber-400' : 'text-amber-600'}`} />
+                              <span className={isDark ? 'text-amber-400' : 'text-amber-700'}>Headway adjustment active</span>
                             </>
                           ) : hasMaint ? (
                             <>
-                              <Wrench className="w-4 h-4 text-amber-400 shrink-0" />
-                              <span className="text-amber-300">Scheduled maintenance sector</span>
+                              <Wrench className={`w-4 h-4 shrink-0 ${isDark ? 'text-amber-400' : 'text-amber-600'}`} />
+                              <span className={isDark ? 'text-amber-300' : 'text-amber-700'}>Scheduled maintenance sector</span>
                             </>
                           ) : (
                             <>
-                              <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                              <span className="text-emerald-400">Operational • Regular headway ({line.headwaysMinutes.peak} min peak)</span>
+                              <CheckCircle2 className={`w-4 h-4 shrink-0 ${isDark ? 'text-emerald-400' : 'text-emerald-600'}`} />
+                              <span className={isDark ? 'text-emerald-400' : 'text-emerald-700'}>Operational • Regular headway ({line.headwaysMinutes.peak} min peak)</span>
                             </>
                           )}
                         </div>
@@ -742,10 +757,10 @@ export const MoreView: React.FC<MoreViewProps> = ({ initialTab = 'settings', onP
                     </div>
 
                     <div className="text-right hidden sm:block">
-                      <div className="text-xs font-bold text-slate-200">
+                      <div className={`text-xs font-bold ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>
                         {isUpcoming ? 'Phase 2/3 Project' : `${line.headwaysMinutes.peak} min Headway`}
                       </div>
-                      <div className="text-[11px] text-slate-400">
+                      <div className={`text-[11px] ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
                         {line.termini.startName} ⇄ {line.termini.endName}
                       </div>
                     </div>
@@ -901,7 +916,7 @@ export const MoreView: React.FC<MoreViewProps> = ({ initialTab = 'settings', onP
                         : 'text-slate-800 hover:text-black font-extrabold'
                     }`}
                   >
-                    Operational (3)
+                    Operational ({getOperationalLines().length})
                   </button>
                   <button
                     onClick={() => setCorridorLineFilter('upcoming')}
@@ -913,7 +928,7 @@ export const MoreView: React.FC<MoreViewProps> = ({ initialTab = 'settings', onP
                         : 'text-slate-800 hover:text-black font-extrabold'
                     }`}
                   >
-                    Upcoming (Pink & Blue)
+                    Upcoming ({Object.values(LINES_CONFIG).length - getOperationalLines().length})
                   </button>
                 </div>
               </div>
@@ -922,7 +937,9 @@ export const MoreView: React.FC<MoreViewProps> = ({ initialTab = 'settings', onP
               {filteredCorridorTimings.map((lineData) => (
                 <div
                   key={lineData.lineId}
-                  className="bg-slate-900/60 backdrop-blur-xl rounded-3xl p-5 shadow-xl border border-white/10 space-y-4 overflow-hidden relative"
+                  className={`backdrop-blur-xl rounded-3xl p-5 shadow-xl border space-y-4 overflow-hidden relative ${
+                    isDark ? 'bg-slate-900/60 border-white/10' : 'bg-white border-slate-200 shadow-sm'
+                  }`}
                 >
                   {/* Top Accent Color Bar */}
                   <div
@@ -939,38 +956,48 @@ export const MoreView: React.FC<MoreViewProps> = ({ initialTab = 'settings', onP
                       />
                       <div>
                         <div className="flex items-center gap-2">
-                          <h3 className="text-base sm:text-lg font-black text-white">
+                          <h3 className={`text-base sm:text-lg font-black ${isDark ? 'text-white' : 'text-slate-900'}`}>
                             {lineData.lineName}
                           </h3>
                           {lineData.status === 'upcoming' && (
-                            <span className="text-[10px] font-bold uppercase px-2 py-0.2 rounded-full bg-pink-500/20 text-pink-300 border border-pink-500/30">
+                            <span className={`text-[10px] font-bold uppercase px-2 py-0.2 rounded-full border ${
+                              isDark
+                                ? 'bg-pink-500/20 text-pink-300 border-pink-500/30'
+                                : 'bg-pink-100 text-pink-900 border-pink-300'
+                            }`}>
                               NOT OPERATIONAL (UPCOMING)
                             </span>
                           )}
                         </div>
-                        <div className="text-xs text-slate-400 font-medium">
+                        <div className={`text-xs font-medium ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
                           {lineData.startTerminus} ⇄ {lineData.endTerminus} ({lineData.kannadaName})
                         </div>
                       </div>
                     </div>
 
-                    <span className="px-3 py-1 rounded-full text-xs font-black bg-white/10 text-white border border-white/15">
+                    <span className={`px-3 py-1 rounded-full text-xs font-black border ${
+                      isDark ? 'bg-white/10 text-white border-white/15' : 'bg-slate-100 text-slate-900 border-slate-300'
+                    }`}>
                       {lineData.serviceWindowText}
                     </span>
                   </div>
 
                   {/* If line is upcoming / not operational */}
                   {lineData.status === 'upcoming' ? (
-                    <div className="p-4 bg-slate-950/60 rounded-2xl border border-white/10 space-y-2">
+                    <div className={`p-4 rounded-2xl border space-y-2 ${
+                      isDark ? 'bg-slate-950/60 border-white/10' : 'bg-slate-50 border-slate-200'
+                    }`}>
                       <div className="flex items-center gap-2">
-                        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-slate-800 text-slate-300 border border-white/15">
+                        <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider border ${
+                          isDark ? 'bg-slate-800 text-slate-300 border-white/15' : 'bg-slate-200 text-slate-700 border-slate-300'
+                        }`}>
                           Under Construction
                         </span>
-                        <span className="text-xs text-slate-300 font-bold">
+                        <span className={`text-xs font-bold ${isDark ? 'text-slate-300' : 'text-slate-800'}`}>
                           {lineData.startTerminus} ⇄ {lineData.endTerminus}
                         </span>
                       </div>
-                      <p className="text-xs text-slate-400 leading-relaxed">
+                      <p className={`text-xs leading-relaxed ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
                         Commercial revenue operations have not started on this corridor. Directional departure timetables and stop-by-stop metrics will automatically activate as soon as BMRCL publishes operational GTFS revenue feed data.
                       </p>
                     </div>
@@ -1144,7 +1171,9 @@ export const MoreView: React.FC<MoreViewProps> = ({ initialTab = 'settings', onP
                 {stationDayTimings.directions.map((dir, idx) => (
                   <div
                     key={`${dir.lineId}_${idx}`}
-                    className="p-4 bg-slate-950/60 rounded-2xl border border-white/10 space-y-2 relative overflow-hidden"
+                    className={`p-4 rounded-2xl border space-y-2 relative overflow-hidden ${
+                      isDark ? 'bg-slate-950/60 border-white/10' : 'bg-slate-50 border-slate-200'
+                    }`}
                   >
                     <div
                       className="absolute left-0 top-0 bottom-0 w-1.5"
@@ -1153,8 +1182,8 @@ export const MoreView: React.FC<MoreViewProps> = ({ initialTab = 'settings', onP
                     <div className="pl-1.5">
                       <div className="flex items-center justify-between">
                         <div>
-                          <span className="text-xs font-black text-white">{dir.directionName}</span>
-                          <div className="text-[10px] text-slate-400">Starting from {dir.originStationName}</div>
+                          <span className={`text-xs font-black ${isDark ? 'text-white' : 'text-slate-900'}`}>{dir.directionName}</span>
+                          <div className={`text-[10px] ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>Starting from {dir.originStationName}</div>
                         </div>
                         <span
                           className="text-[10px] font-extrabold uppercase px-2 py-0.2 rounded-md text-white border border-white/20"
@@ -1164,14 +1193,14 @@ export const MoreView: React.FC<MoreViewProps> = ({ initialTab = 'settings', onP
                         </span>
                       </div>
 
-                      <div className="grid grid-cols-2 gap-2 mt-2 pt-2 border-t border-white/10 text-xs">
+                      <div className={`grid grid-cols-2 gap-2 mt-2 pt-2 border-t text-xs ${isDark ? 'border-white/10' : 'border-slate-200'}`}>
                         <div>
-                          <div className="text-[10px] font-bold text-slate-400 uppercase">First Train</div>
-                          <div className="font-extrabold text-emerald-400 text-sm mt-0.5">{dir.firstTrain}</div>
+                          <div className={`text-[10px] font-bold uppercase ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>First Train</div>
+                          <div className={`font-extrabold text-sm mt-0.5 ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>{dir.firstTrain}</div>
                         </div>
                         <div>
-                          <div className="text-[10px] font-bold text-slate-400 uppercase">Last Train</div>
-                          <div className="font-extrabold text-purple-300 text-sm mt-0.5">{dir.lastTrain}</div>
+                          <div className={`text-[10px] font-bold uppercase ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>Last Train</div>
+                          <div className={`font-extrabold text-sm mt-0.5 ${isDark ? 'text-purple-300' : 'text-purple-800'}`}>{dir.lastTrain}</div>
                         </div>
                       </div>
                     </div>
@@ -1195,39 +1224,53 @@ export const MoreView: React.FC<MoreViewProps> = ({ initialTab = 'settings', onP
             </button>
 
             {/* Compliance Header */}
-            <div className="bg-slate-900/50 backdrop-blur-lg rounded-3xl p-5 shadow-xl border border-white/10 space-y-4">
-              <div className="flex items-center gap-2 text-emerald-300 text-xs font-bold bg-emerald-500/20 p-3 rounded-2xl border border-emerald-500/30">
-                <ShieldCheck className="w-5 h-5 text-emerald-400" />
+            <div className={`backdrop-blur-lg rounded-3xl p-5 shadow-xl border space-y-4 ${
+              isDark ? 'bg-slate-900/50 border-white/10' : 'bg-white border-slate-200 shadow-sm'
+            }`}>
+              <div className={`flex items-center gap-2 text-xs font-bold p-3 rounded-2xl border ${
+                isDark
+                  ? 'text-emerald-300 bg-emerald-500/20 border-emerald-500/30'
+                  : 'text-emerald-900 bg-emerald-50 border-emerald-300'
+              }`}>
+                <ShieldCheck className={`w-5 h-5 ${isDark ? 'text-emerald-400' : 'text-emerald-600'}`} />
                 <span>Single Central Registry Compliance: PASSED (lines.config.ts)</span>
               </div>
 
-              <h2 className="text-lg font-bold text-white">GTFS Static Tables Ingested</h2>
+              <h2 className={`text-lg font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>GTFS Static Tables Ingested</h2>
 
               <div className="space-y-2.5 text-xs">
-                <div className="p-3 bg-slate-800/60 backdrop-blur-md rounded-xl border border-white/10 font-mono">
-                  <div className="font-bold text-purple-300">routes.txt</div>
-                  <div className="text-slate-400 text-[11px] mt-1">
-                    {Object.values(LINES_CONFIG).length} registered lines ({getOperationalLines().length} operational, 2 upcoming)
+                <div className={`p-3 backdrop-blur-md rounded-xl border font-mono ${
+                  isDark ? 'bg-slate-800/60 border-white/10' : 'bg-slate-50 border-slate-200'
+                }`}>
+                  <div className={`font-bold ${isDark ? 'text-purple-300' : 'text-purple-700'}`}>routes.txt</div>
+                  <div className={`text-[11px] mt-1 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+                    {Object.values(LINES_CONFIG).length} registered lines ({getOperationalLines().length} operational, {Object.values(LINES_CONFIG).length - getOperationalLines().length} upcoming)
                   </div>
                 </div>
 
-                <div className="p-3 bg-slate-800/60 backdrop-blur-md rounded-xl border border-white/10 font-mono">
-                  <div className="font-bold text-purple-300">stops.txt</div>
-                  <div className="text-slate-400 text-[11px] mt-1">
+                <div className={`p-3 backdrop-blur-md rounded-xl border font-mono ${
+                  isDark ? 'bg-slate-800/60 border-white/10' : 'bg-slate-50 border-slate-200'
+                }`}>
+                  <div className={`font-bold ${isDark ? 'text-purple-300' : 'text-purple-700'}`}>stops.txt</div>
+                  <div className={`text-[11px] mt-1 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
                     {Object.keys(STATIONS).length} stations with lat/lon, Kannada names & platform geometry
                   </div>
                 </div>
 
-                <div className="p-3 bg-slate-800/60 backdrop-blur-md rounded-xl border border-white/10 font-mono">
-                  <div className="font-bold text-purple-300">trips.txt & stop_times.txt</div>
-                  <div className="text-slate-400 text-[11px] mt-1">
+                <div className={`p-3 backdrop-blur-md rounded-xl border font-mono ${
+                  isDark ? 'bg-slate-800/60 border-white/10' : 'bg-slate-50 border-slate-200'
+                }`}>
+                  <div className={`font-bold ${isDark ? 'text-purple-300' : 'text-purple-700'}`}>trips.txt & stop_times.txt</div>
+                  <div className={`text-[11px] mt-1 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
                     Full routes & short-turn trips (e.g. terminating at Mysuru Rd & Yeshwantpur)
                   </div>
                 </div>
 
-                <div className="p-3 bg-slate-800/60 backdrop-blur-md rounded-xl border border-white/10 font-mono">
-                  <div className="font-bold text-purple-300">shapes.txt</div>
-                  <div className="text-slate-400 text-[11px] mt-1">
+                <div className={`p-3 backdrop-blur-md rounded-xl border font-mono ${
+                  isDark ? 'bg-slate-800/60 border-white/10' : 'bg-slate-50 border-slate-200'
+                }`}>
+                  <div className={`font-bold ${isDark ? 'text-purple-300' : 'text-purple-700'}`}>shapes.txt</div>
+                  <div className={`text-[11px] mt-1 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
                     Polylines for map animation and snap-to-track interpolation
                   </div>
                 </div>
@@ -1237,29 +1280,39 @@ export const MoreView: React.FC<MoreViewProps> = ({ initialTab = 'settings', onP
             {/* GTFS DATA PIPELINE & HYBRID ENGINE MONITOR CARD */}
             <div
               id="gtfs-pipeline-card"
-              className="bg-slate-900/70 backdrop-blur-xl border border-white/15 rounded-3xl p-5 sm:p-6 shadow-2xl space-y-4 relative overflow-hidden"
+              className={`backdrop-blur-xl border rounded-3xl p-5 sm:p-6 shadow-2xl space-y-4 relative overflow-hidden ${
+                isDark ? 'bg-slate-900/70 border-white/15' : 'bg-white border-slate-200 shadow-sm'
+              }`}
             >
               <div className="flex items-start justify-between flex-wrap gap-2">
                 <div className="flex items-center gap-3">
-                  <div className="w-11 h-11 rounded-2xl bg-indigo-500/20 border border-indigo-500/30 text-indigo-300 flex items-center justify-center shadow-inner">
+                  <div className={`w-11 h-11 rounded-2xl border flex items-center justify-center shadow-inner ${
+                    isDark
+                      ? 'bg-indigo-500/20 border-indigo-500/30 text-indigo-300'
+                      : 'bg-indigo-100 border-indigo-300 text-indigo-700'
+                  }`}>
                     <Database className="w-5 h-5" />
                   </div>
                   <div>
                     <div className="flex items-center gap-2">
-                      <h3 className="font-extrabold text-base text-white">
+                      <h3 className={`font-extrabold text-base ${isDark ? 'text-white' : 'text-slate-900'}`}>
                         GTFS Hybrid Data Pipeline
                       </h3>
                       <span
                         className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider border ${
                           feedState.status === 'connected'
-                            ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
-                            : 'bg-amber-500/20 text-amber-300 border-amber-500/40'
+                            ? isDark
+                              ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
+                              : 'bg-emerald-100 text-emerald-900 border-emerald-300'
+                            : isDark
+                            ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
+                            : 'bg-amber-100 text-amber-900 border-amber-300'
                         }`}
                       >
                         {feedState.status === 'connected' ? 'Live RT Stream Active' : 'Static Baseline Fallback'}
                       </span>
                     </div>
-                    <p className="text-xs text-slate-400 mt-0.5">
+                    <p className={`text-xs mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
                       Static schedule baseline layered with real-time IUDX telemetry & trip delays
                     </p>
                   </div>
@@ -1271,18 +1324,22 @@ export const MoreView: React.FC<MoreViewProps> = ({ initialTab = 'settings', onP
                   onClick={handleToggleDowntime}
                   className={`px-3 py-1.5 rounded-xl text-xs font-extrabold transition-all border flex items-center gap-1.5 active:scale-95 shadow-sm cursor-pointer ${
                     feedState.isSimulatedDowntime
-                      ? 'bg-emerald-600/30 hover:bg-emerald-600/50 text-emerald-200 border-emerald-500/40'
-                      : 'bg-amber-600/30 hover:bg-amber-600/50 text-amber-200 border-amber-500/40'
+                      ? isDark
+                        ? 'bg-emerald-600/30 hover:bg-emerald-600/50 text-emerald-200 border-emerald-500/40'
+                        : 'bg-emerald-100 hover:bg-emerald-200 text-emerald-900 border-emerald-300'
+                      : isDark
+                      ? 'bg-amber-600/30 hover:bg-amber-600/50 text-amber-200 border-amber-500/40'
+                      : 'bg-amber-100 hover:bg-amber-200 text-amber-900 border-amber-300'
                   }`}
                 >
                   {feedState.isSimulatedDowntime ? (
                     <>
-                      <Zap className="w-3.5 h-3.5 text-emerald-400" />
+                      <Zap className={`w-3.5 h-3.5 ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`} />
                       <span>Restore Live Feed</span>
                     </>
                   ) : (
                     <>
-                      <WifiOff className="w-3.5 h-3.5 text-amber-400" />
+                      <WifiOff className={`w-3.5 h-3.5 ${isDark ? 'text-amber-400' : 'text-amber-700'}`} />
                       <span>Simulate RT Downtime</span>
                     </>
                   )}
@@ -1292,93 +1349,111 @@ export const MoreView: React.FC<MoreViewProps> = ({ initialTab = 'settings', onP
               {/* 2-Column Metrics: GTFS Static Baseline & GTFS Realtime Stream */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 pt-1">
                 {/* Left: GTFS Static Baseline */}
-                <div className="bg-slate-950/60 rounded-2xl p-4 border border-white/10 space-y-2.5">
+                <div className={`rounded-2xl p-4 border space-y-2.5 ${
+                  isDark ? 'bg-slate-950/60 border-white/10' : 'bg-slate-50 border-slate-200'
+                }`}>
                   <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-1.5 font-bold text-xs text-slate-200">
-                      <FileCheck className="w-4 h-4 text-purple-400" />
+                    <div className={`flex items-center gap-1.5 font-bold text-xs ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>
+                      <FileCheck className={`w-4 h-4 ${isDark ? 'text-purple-400' : 'text-purple-600'}`} />
                       <span>1. GTFS Static Baseline</span>
                     </div>
                     <button
                       onClick={handleCheckStaticUpdates}
                       disabled={isCheckingStatic}
-                      className="text-[10px] font-bold text-purple-300 hover:text-purple-200 flex items-center gap-1 bg-purple-500/20 px-2 py-0.5 rounded-md border border-purple-500/30 transition-all cursor-pointer"
+                      className={`text-[10px] font-bold flex items-center gap-1 px-2 py-0.5 rounded-md border transition-all cursor-pointer ${
+                        isDark
+                          ? 'text-purple-300 hover:text-purple-200 bg-purple-500/20 border-purple-500/30'
+                          : 'text-purple-800 hover:text-purple-950 bg-purple-100 border-purple-300'
+                      }`}
                     >
                       <RefreshCw className={`w-3 h-3 ${isCheckingStatic ? 'animate-spin' : ''}`} />
                       <span>Check Checksum</span>
                     </button>
                   </div>
 
-                  <div className="text-[11px] space-y-1.5 text-slate-300">
+                  <div className={`text-[11px] space-y-1.5 ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
                     <div className="flex justify-between">
-                      <span className="text-slate-400 font-medium">Release Version:</span>
-                      <span className="font-mono text-white">{staticMeta.version}</span>
+                      <span className={`font-medium ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>Release Version:</span>
+                      <span className={`font-mono ${isDark ? 'text-white' : 'text-slate-900'}`}>{staticMeta.version}</span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-slate-400 font-medium">MD5 Checksum:</span>
-                      <span className="font-mono text-purple-300">{staticMeta.checksum.slice(0, 14)}...</span>
+                      <span className={`font-medium ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>MD5 Checksum:</span>
+                      <span className={`font-mono ${isDark ? 'text-purple-300' : 'text-purple-700'}`}>{staticMeta.checksum.slice(0, 14)}...</span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-slate-400 font-medium">Dataset Scope:</span>
-                      <span className="font-bold text-slate-200">{staticMeta.totalStops} Stops • {staticMeta.totalTrips} Trips</span>
+                      <span className={`font-medium ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>Dataset Scope:</span>
+                      <span className={`font-bold ${isDark ? 'text-slate-200' : 'text-slate-900'}`}>{staticMeta.totalStops} Stops • {staticMeta.totalTrips} Trips</span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-slate-400 font-medium">Validation Strategy:</span>
-                      <span className="text-emerald-400 font-semibold">Weekly Checksum (Zero Hard Refreshes)</span>
+                      <span className={`font-medium ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>Validation Strategy:</span>
+                      <span className={`font-semibold ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>Weekly Checksum (Zero Hard Refreshes)</span>
                     </div>
                   </div>
 
                   {staticCheckMessage && (
-                    <div className="mt-2 p-2 rounded-xl bg-purple-950/60 border border-purple-500/40 text-[10px] text-purple-200">
+                    <div className={`mt-2 p-2 rounded-xl border text-[10px] ${
+                      isDark
+                        ? 'bg-purple-950/60 border-purple-500/40 text-purple-200'
+                        : 'bg-purple-50 border-purple-300 text-purple-900'
+                    }`}>
                       {staticCheckMessage}
                     </div>
                   )}
                 </div>
 
                 {/* Right: GTFS Realtime Stream */}
-                <div className="bg-slate-950/60 rounded-2xl p-4 border border-white/10 space-y-2.5">
+                <div className={`rounded-2xl p-4 border space-y-2.5 ${
+                  isDark ? 'bg-slate-950/60 border-white/10' : 'bg-slate-50 border-slate-200'
+                }`}>
                   <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-1.5 font-bold text-xs text-slate-200">
-                      <Activity className="w-4 h-4 text-emerald-400" />
+                    <div className={`flex items-center gap-1.5 font-bold text-xs ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>
+                      <Activity className={`w-4 h-4 ${isDark ? 'text-emerald-400' : 'text-emerald-600'}`} />
                       <span>2. GTFS Realtime (IUDX Stream)</span>
                     </div>
                     <span
                       className={`text-[10px] font-bold px-2 py-0.5 rounded-md border ${
                         feedState.status === 'connected'
-                          ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
-                          : 'bg-amber-500/20 text-amber-300 border-amber-500/40'
+                          ? isDark
+                            ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
+                            : 'bg-emerald-100 text-emerald-900 border-emerald-300'
+                          : isDark
+                          ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
+                          : 'bg-amber-100 text-amber-900 border-amber-300'
                       }`}
                     >
                       {feedState.status === 'connected' ? 'Connected' : 'Offline / Fallback'}
                     </span>
                   </div>
 
-                  <div className="text-[11px] space-y-1.5 text-slate-300">
+                  <div className={`text-[11px] space-y-1.5 ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
                     <div className="flex justify-between">
-                      <span className="text-slate-400 font-medium">Data Provider:</span>
-                      <span className="text-white font-bold">{feedState.provider}</span>
+                      <span className={`font-medium ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>Data Provider:</span>
+                      <span className={`font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>{feedState.provider}</span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-slate-400 font-medium">Stream Interval:</span>
-                      <span className="text-emerald-300 font-mono font-bold">15s Poller (Sync in {feedState.nextPollCountdownSeconds}s)</span>
+                      <span className={`font-medium ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>Stream Interval:</span>
+                      <span className={`font-mono font-bold ${isDark ? 'text-emerald-300' : 'text-emerald-700'}`}>15s Poller (Sync in {feedState.nextPollCountdownSeconds}s)</span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-slate-400 font-medium">Stream Latency:</span>
-                      <span className="font-mono text-slate-200">{feedState.latencyMs} ms</span>
+                      <span className={`font-medium ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>Stream Latency:</span>
+                      <span className={`font-mono ${isDark ? 'text-slate-200' : 'text-slate-900'}`}>{feedState.latencyMs} ms</span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-slate-400 font-medium">Active Realtime Trains:</span>
-                      <span className="font-mono text-white font-bold">{feedState.activeVehiclesCount} Live Vehicles</span>
+                      <span className={`font-medium ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>Active Realtime Trains:</span>
+                      <span className={`font-mono font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>{feedState.activeVehiclesCount} Live Vehicles</span>
                     </div>
                   </div>
                 </div>
               </div>
 
               {/* Hybrid Matcher Pipeline Explanatory Banner */}
-              <div className="bg-purple-950/20 border border-purple-500/30 rounded-2xl p-3 flex items-center justify-between flex-wrap gap-2 text-xs">
-                <div className="flex items-center gap-2 text-slate-300">
-                  <Layers className="w-4 h-4 text-purple-400 shrink-0" />
+              <div className={`border rounded-2xl p-3 flex items-center justify-between flex-wrap gap-2 text-xs ${
+                isDark ? 'bg-purple-950/20 border-purple-500/30' : 'bg-purple-50 border-purple-200'
+              }`}>
+                <div className={`flex items-center gap-2 ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
+                  <Layers className={`w-4 h-4 shrink-0 ${isDark ? 'text-purple-400' : 'text-purple-600'}`} />
                   <span>
-                    <span className="font-bold text-white">Hybrid Match Logic:</span> Correlating <code className="font-mono text-purple-300">trip_id</code> and <code className="font-mono text-purple-300">stop_id</code> to apply delays (<code className="font-mono text-amber-300">+delay_seconds</code>) to static baseline timetables.
+                    <span className={`font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>Hybrid Match Logic:</span> Correlating <code className={`font-mono ${isDark ? 'text-purple-300' : 'text-purple-700'}`}>trip_id</code> and <code className={`font-mono ${isDark ? 'text-purple-300' : 'text-purple-700'}`}>stop_id</code> to apply delays (<code className={`font-mono ${isDark ? 'text-amber-300' : 'text-amber-700'}`}>+delay_seconds</code>) to static baseline timetables.
                   </span>
                 </div>
               </div>
@@ -1390,18 +1465,22 @@ export const MoreView: React.FC<MoreViewProps> = ({ initialTab = 'settings', onP
       {/* ===================== MODAL: ADD FREQUENT STATION ===================== */}
       {isAddStationOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md animate-fadeIn">
-          <div className="bg-slate-900 border border-white/15 rounded-3xl max-w-md w-full p-5 shadow-2xl space-y-4 max-h-[85vh] flex flex-col">
+          <div className={`border rounded-3xl max-w-md w-full p-5 shadow-2xl space-y-4 max-h-[85vh] flex flex-col ${
+            isDark ? 'bg-slate-900 border-white/15' : 'bg-white border-slate-200'
+          }`}>
             <div className="flex items-center justify-between shrink-0">
               <div className="flex items-center gap-2">
-                <MapPin className="w-5 h-5 text-cyan-400" />
-                <h3 className="text-lg font-bold text-white">Add Frequent Station</h3>
+                <MapPin className={`w-5 h-5 ${isDark ? 'text-cyan-400' : 'text-cyan-600'}`} />
+                <h3 className={`text-lg font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>Add Frequent Station</h3>
               </div>
               <button
                 onClick={() => {
                   setIsAddStationOpen(false);
                   setStationSearchQuery('');
                 }}
-                className="p-1.5 rounded-full text-slate-400 hover:text-white hover:bg-white/10 cursor-pointer"
+                className={`p-1.5 rounded-full cursor-pointer ${
+                  isDark ? 'text-slate-400 hover:text-white hover:bg-white/10' : 'text-slate-500 hover:text-slate-900 hover:bg-slate-100'
+                }`}
               >
                 <X className="w-5 h-5" />
               </button>
@@ -1409,21 +1488,25 @@ export const MoreView: React.FC<MoreViewProps> = ({ initialTab = 'settings', onP
 
             {/* Search Input */}
             <div className="relative shrink-0">
-              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+              <Search className={`absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 ${isDark ? 'text-slate-400' : 'text-slate-500'}`} />
               <input
                 type="text"
                 value={stationSearchQuery}
                 onChange={(e) => setStationSearchQuery(e.target.value)}
                 placeholder="Search station name, Kannada, or line..."
-                className="w-full pl-10 pr-4 py-2.5 bg-slate-800/80 border border-white/10 rounded-2xl text-xs text-white placeholder-slate-400 focus:outline-none focus:border-cyan-400/50"
+                className={`w-full pl-10 pr-4 py-2.5 border rounded-2xl text-xs focus:outline-none focus:border-cyan-400/50 ${
+                  isDark
+                    ? 'bg-slate-800/80 border-white/10 text-white placeholder-slate-400'
+                    : 'bg-slate-50 border-slate-300 text-slate-900 placeholder-slate-500'
+                }`}
                 autoFocus
               />
             </div>
 
             {/* Station List */}
-            <div className="overflow-y-auto flex-1 space-y-1.5 pr-1 divide-y divide-white/5">
+            <div className={`overflow-y-auto flex-1 space-y-1.5 pr-1 divide-y ${isDark ? 'divide-white/5' : 'divide-slate-100'}`}>
               {filteredAvailableStations.length === 0 ? (
-                <div className="p-6 text-center text-xs text-slate-400">
+                <div className={`p-6 text-center text-xs ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
                   No matching stations found.
                 </div>
               ) : (
@@ -1434,7 +1517,9 @@ export const MoreView: React.FC<MoreViewProps> = ({ initialTab = 'settings', onP
                     <button
                       key={stn.id}
                       onClick={() => handleAddFrequentStation(stn.id)}
-                      className="w-full pt-2 pb-2 px-3 rounded-xl flex items-center justify-between text-left hover:bg-white/10 transition-colors cursor-pointer group"
+                      className={`w-full pt-2 pb-2 px-3 rounded-xl flex items-center justify-between text-left transition-colors cursor-pointer group ${
+                        isDark ? 'hover:bg-white/10' : 'hover:bg-slate-100'
+                      }`}
                     >
                       <div className="flex items-center gap-3">
                         <span
@@ -1442,15 +1527,15 @@ export const MoreView: React.FC<MoreViewProps> = ({ initialTab = 'settings', onP
                           style={{ backgroundColor: line.color, boxShadow: `0 0 6px ${line.color}` }}
                         />
                         <div>
-                          <div className="text-xs font-bold text-white group-hover:text-cyan-300">
+                          <div className={`text-xs font-bold ${isDark ? 'text-white group-hover:text-cyan-300' : 'text-slate-900 group-hover:text-cyan-700'}`}>
                             {stn.name}
                           </div>
-                          <div className="text-[10px] text-slate-400 font-kannada">
+                          <div className={`text-[10px] font-kannada ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                             {stn.kannadaName} • {line.name}
                           </div>
                         </div>
                       </div>
-                      <Plus className="w-4 h-4 text-slate-400 group-hover:text-cyan-400" />
+                      <Plus className={`w-4 h-4 ${isDark ? 'text-slate-400 group-hover:text-cyan-400' : 'text-slate-500 group-hover:text-cyan-600'}`} />
                     </button>
                   );
                 })

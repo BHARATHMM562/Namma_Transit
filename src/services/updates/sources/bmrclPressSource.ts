@@ -124,7 +124,7 @@ export class BMRCLPressSource implements UpdateFetcher {
         effectiveDate: formatDate(now - 8 * dayMs),
         category: 'timings_extensions',
         importanceLevel: 'standard',
-        affectedStationIds: ['cubbon_park', 'vidhana_soudha', 'mg_road'],
+        affectedStationIds: ['cubbon_park', 'dr_br_ambedkar_vidhana_soudha', 'mg_road'],
         isServiceImpacting: false,
       },
       {

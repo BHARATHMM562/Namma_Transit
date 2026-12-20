@@ -252,14 +252,14 @@ export const STATIONS: Record<string, StationConfig> = {
     kannadaName: 'ಮಹಾತ್ಮ ಗಾಂಧಿ ರಸ್ತೆ',
     lat: 12.9754,
     lon: 77.6066,
-    lines: ['purple', 'pink'],
+    lines: ['purple', 'pink_underground'],
     isInterchange: true,
     facilities: ['parking', 'lift', 'restrooms', 'atm', 'feederBus', 'wheelchair'],
     platforms: [
       { platformNumber: 1, direction: 'TO WHITEFIELD', lineId: 'purple', arrow: '→', destinationStationId: 'whitefield' },
       { platformNumber: 2, direction: 'TO CHALLAGHATTA', lineId: 'purple', arrow: '←', destinationStationId: 'challaghatta' },
-      { platformNumber: 3, direction: 'TO NAGAWARA', lineId: 'pink', arrow: '→', destinationStationId: 'nagawara' },
-      { platformNumber: 4, direction: 'TO KALENA AGRAHARA', lineId: 'pink', arrow: '←', destinationStationId: 'kalena_agrahara' },
+      { platformNumber: 3, direction: 'TO NAGAWARA', lineId: 'pink_underground', arrow: '→', destinationStationId: 'nagawara' },
+      { platformNumber: 4, direction: 'TO S.G. PALYA', lineId: 'pink_underground', arrow: '←', destinationStationId: 'swagath_road_cross' },
     ],
   },
   trinity: {
@@ -930,6 +930,8 @@ export const STATIONS: Record<string, StationConfig> = {
     platforms: [
       { platformNumber: 1, direction: 'TO BOMMASANDRA', lineId: 'yellow', arrow: '→', destinationStationId: 'bommasandra' },
       { platformNumber: 2, direction: 'TO RV ROAD', lineId: 'yellow', arrow: '←', destinationStationId: 'rv_road' },
+      { platformNumber: 3, direction: 'TO S.G. PALYA', lineId: 'pink', arrow: '↑', destinationStationId: 'swagath_road_cross' },
+      { platformNumber: 4, direction: 'TO KALENA AGRAHARA', lineId: 'pink', arrow: '↓', destinationStationId: 'kalena_agrahara' },
     ],
   },
   btm_layout: {
@@ -1103,7 +1105,7 @@ export const STATIONS: Record<string, StationConfig> = {
     ],
   },
 
-  // --- PINK LINE (PHASE 2) STATIONS ---
+  // --- PINK LINE PHASE 1 (OPERATIONAL ELEVATED STRETCH — opened Nov 14, 2026) ---
   kalena_agrahara: {
     id: 'kalena_agrahara',
     name: 'Kalena Agrahara',
@@ -1113,7 +1115,7 @@ export const STATIONS: Record<string, StationConfig> = {
     lines: ['pink'],
     facilities: ['parking', 'lift', 'restrooms', 'wheelchair'],
     platforms: [
-      { platformNumber: 1, direction: 'TO NAGAWARA', lineId: 'pink', arrow: '→', destinationStationId: 'nagawara' },
+      { platformNumber: 1, direction: 'TO S.G. PALYA', lineId: 'pink', arrow: '↑', destinationStationId: 'swagath_road_cross' },
     ],
   },
   hulimavu: {
@@ -1125,60 +1127,60 @@ export const STATIONS: Record<string, StationConfig> = {
     lines: ['pink'],
     facilities: ['lift', 'restrooms', 'wheelchair'],
     platforms: [
-      { platformNumber: 1, direction: 'TO NAGAWARA', lineId: 'pink', arrow: '→', destinationStationId: 'nagawara' },
-      { platformNumber: 2, direction: 'TO KALENA AGRAHARA', lineId: 'pink', arrow: '←', destinationStationId: 'kalena_agrahara' },
+      { platformNumber: 1, direction: 'TO S.G. PALYA', lineId: 'pink', arrow: '↑', destinationStationId: 'swagath_road_cross' },
+      { platformNumber: 2, direction: 'TO KALENA AGRAHARA', lineId: 'pink', arrow: '↓', destinationStationId: 'kalena_agrahara' },
     ],
   },
   iim_bangalore: {
     id: 'iim_bangalore',
-    name: 'IIM Bangalore',
-    kannadaName: 'ಐಐಎಂ ಬೆಂಗಳೂರು',
+    name: 'Bilekahalli–IIMB (IIM Bangalore)',
+    kannadaName: 'ಬಿಳೇಕಹಳ್ಳಿ–ಐಐಎಂ ಬೆಂಗಳೂರು',
     lat: 12.8950,
     lon: 77.6012,
     lines: ['pink'],
     facilities: ['lift', 'restrooms', 'atm'],
     platforms: [
-      { platformNumber: 1, direction: 'TO NAGAWARA', lineId: 'pink', arrow: '→', destinationStationId: 'nagawara' },
-      { platformNumber: 2, direction: 'TO KALENA AGRAHARA', lineId: 'pink', arrow: '←', destinationStationId: 'kalena_agrahara' },
+      { platformNumber: 1, direction: 'TO S.G. PALYA', lineId: 'pink', arrow: '↑', destinationStationId: 'swagath_road_cross' },
+      { platformNumber: 2, direction: 'TO KALENA AGRAHARA', lineId: 'pink', arrow: '↓', destinationStationId: 'kalena_agrahara' },
     ],
   },
   jp_nagar_4th_phase: {
     id: 'jp_nagar_4th_phase',
-    name: 'JP Nagar 4th Phase',
-    kannadaName: 'ಜೆಪಿ ನಗರ ೪ನೇ ಹಂತ',
+    name: 'NS Palya–JP Nagar 4th Phase',
+    kannadaName: 'ಎನ್.ಎಸ್. ಪಾಳ್ಯ–ಜೆಪಿ ನಗರ ೪ನೇ ಹಂತ',
     lat: 12.9066,
     lon: 77.6000,
     lines: ['pink'],
     facilities: ['lift', 'restrooms'],
     platforms: [
-      { platformNumber: 1, direction: 'TO NAGAWARA', lineId: 'pink', arrow: '→', destinationStationId: 'nagawara' },
-      { platformNumber: 2, direction: 'TO KALENA AGRAHARA', lineId: 'pink', arrow: '←', destinationStationId: 'kalena_agrahara' },
+      { platformNumber: 1, direction: 'TO S.G. PALYA', lineId: 'pink', arrow: '↑', destinationStationId: 'swagath_road_cross' },
+      { platformNumber: 2, direction: 'TO KALENA AGRAHARA', lineId: 'pink', arrow: '↓', destinationStationId: 'kalena_agrahara' },
     ],
   },
   swagath_road_cross: {
     id: 'swagath_road_cross',
-    name: 'Swagath Road Cross',
-    kannadaName: 'ಸ್ವಾಗತ್ ರಸ್ತೆ ಕ್ರಾಸ್',
+    name: 'S.G. Palya (Tavarekere)',
+    kannadaName: 'ಎಸ್.ಜಿ. ಪಾಳ್ಯ (ಸುದ್ದಗುಂಟೆ ಪಾಳ್ಯ)',
     lat: 12.9300,
     lon: 77.5980,
-    lines: ['pink'],
+    lines: ['pink', 'pink_underground'],
     facilities: ['lift', 'restrooms'],
     platforms: [
-      { platformNumber: 1, direction: 'TO NAGAWARA', lineId: 'pink', arrow: '→', destinationStationId: 'nagawara' },
-      { platformNumber: 2, direction: 'TO KALENA AGRAHARA', lineId: 'pink', arrow: '←', destinationStationId: 'kalena_agrahara' },
+      { platformNumber: 2, direction: 'TO KALENA AGRAHARA', lineId: 'pink', arrow: '↓', destinationStationId: 'kalena_agrahara' },
     ],
   },
+  // --- PINK LINE PHASE 2 (UNDERGROUND — targeted mid-2027) ---
   dairy_circle: {
     id: 'dairy_circle',
     name: 'Dairy Circle',
     kannadaName: 'ಡೈರಿ ವೃತ್ತ',
     lat: 12.9400,
     lon: 77.6000,
-    lines: ['pink'],
+    lines: ['pink_underground'],
     facilities: ['lift', 'restrooms', 'wheelchair'],
     platforms: [
-      { platformNumber: 1, direction: 'TO NAGAWARA', lineId: 'pink', arrow: '→', destinationStationId: 'nagawara' },
-      { platformNumber: 2, direction: 'TO KALENA AGRAHARA', lineId: 'pink', arrow: '←', destinationStationId: 'kalena_agrahara' },
+      { platformNumber: 1, direction: 'TO NAGAWARA', lineId: 'pink_underground', arrow: '→', destinationStationId: 'nagawara' },
+      { platformNumber: 2, direction: 'TO S.G. PALYA', lineId: 'pink_underground', arrow: '←', destinationStationId: 'swagath_road_cross' },
     ],
   },
   lakkasandra: {
@@ -1187,11 +1189,11 @@ export const STATIONS: Record<string, StationConfig> = {
     kannadaName: 'ಲಕ್ಕಸಂದ್ರ',
     lat: 12.9480,
     lon: 77.6030,
-    lines: ['pink'],
+    lines: ['pink_underground'],
     facilities: ['lift', 'restrooms'],
     platforms: [
-      { platformNumber: 1, direction: 'TO NAGAWARA', lineId: 'pink', arrow: '→', destinationStationId: 'nagawara' },
-      { platformNumber: 2, direction: 'TO KALENA AGRAHARA', lineId: 'pink', arrow: '←', destinationStationId: 'kalena_agrahara' },
+      { platformNumber: 1, direction: 'TO NAGAWARA', lineId: 'pink_underground', arrow: '→', destinationStationId: 'nagawara' },
+      { platformNumber: 2, direction: 'TO S.G. PALYA', lineId: 'pink_underground', arrow: '←', destinationStationId: 'swagath_road_cross' },
     ],
   },
   langford_town: {
@@ -1200,11 +1202,11 @@ export const STATIONS: Record<string, StationConfig> = {
     kannadaName: 'ಲ್ಯಾಂಗ್‌ಫೋರ್ಡ್ ಟೌನ್',
     lat: 12.9560,
     lon: 77.6050,
-    lines: ['pink'],
+    lines: ['pink_underground'],
     facilities: ['lift', 'restrooms'],
     platforms: [
-      { platformNumber: 1, direction: 'TO NAGAWARA', lineId: 'pink', arrow: '→', destinationStationId: 'nagawara' },
-      { platformNumber: 2, direction: 'TO KALENA AGRAHARA', lineId: 'pink', arrow: '←', destinationStationId: 'kalena_agrahara' },
+      { platformNumber: 1, direction: 'TO NAGAWARA', lineId: 'pink_underground', arrow: '→', destinationStationId: 'nagawara' },
+      { platformNumber: 2, direction: 'TO S.G. PALYA', lineId: 'pink_underground', arrow: '←', destinationStationId: 'swagath_road_cross' },
     ],
   },
   national_military_school: {
@@ -1213,11 +1215,11 @@ export const STATIONS: Record<string, StationConfig> = {
     kannadaName: 'ರಾಷ್ಟ್ರೀಯ ಮಿಲಿಟರಿ ಶಾಲೆ',
     lat: 12.9660,
     lon: 77.6070,
-    lines: ['pink'],
+    lines: ['pink_underground'],
     facilities: ['lift', 'restrooms'],
     platforms: [
-      { platformNumber: 1, direction: 'TO NAGAWARA', lineId: 'pink', arrow: '→', destinationStationId: 'nagawara' },
-      { platformNumber: 2, direction: 'TO KALENA AGRAHARA', lineId: 'pink', arrow: '←', destinationStationId: 'kalena_agrahara' },
+      { platformNumber: 1, direction: 'TO NAGAWARA', lineId: 'pink_underground', arrow: '→', destinationStationId: 'nagawara' },
+      { platformNumber: 2, direction: 'TO S.G. PALYA', lineId: 'pink_underground', arrow: '←', destinationStationId: 'swagath_road_cross' },
     ],
   },
   shivajinagar: {
@@ -1226,11 +1228,11 @@ export const STATIONS: Record<string, StationConfig> = {
     kannadaName: 'ಶಿವಾಜಿನಗರ',
     lat: 12.9860,
     lon: 77.6040,
-    lines: ['pink'],
+    lines: ['pink_underground'],
     facilities: ['parking', 'lift', 'restrooms', 'atm', 'feederBus'],
     platforms: [
-      { platformNumber: 1, direction: 'TO NAGAWARA', lineId: 'pink', arrow: '→', destinationStationId: 'nagawara' },
-      { platformNumber: 2, direction: 'TO KALENA AGRAHARA', lineId: 'pink', arrow: '←', destinationStationId: 'kalena_agrahara' },
+      { platformNumber: 1, direction: 'TO NAGAWARA', lineId: 'pink_underground', arrow: '→', destinationStationId: 'nagawara' },
+      { platformNumber: 2, direction: 'TO S.G. PALYA', lineId: 'pink_underground', arrow: '←', destinationStationId: 'swagath_road_cross' },
     ],
   },
   cantonment: {
@@ -1239,11 +1241,11 @@ export const STATIONS: Record<string, StationConfig> = {
     kannadaName: 'ಬೆಂಗಳೂರು ಕಂಟೋನ್ಮೆಂಟ್ ರೈಲ್ವೆ ನಿಲ್ದಾಣ',
     lat: 12.9940,
     lon: 77.6000,
-    lines: ['pink'],
+    lines: ['pink_underground'],
     facilities: ['parking', 'lift', 'restrooms', 'atm', 'feederBus'],
     platforms: [
-      { platformNumber: 1, direction: 'TO NAGAWARA', lineId: 'pink', arrow: '→', destinationStationId: 'nagawara' },
-      { platformNumber: 2, direction: 'TO KALENA AGRAHARA', lineId: 'pink', arrow: '←', destinationStationId: 'kalena_agrahara' },
+      { platformNumber: 1, direction: 'TO NAGAWARA', lineId: 'pink_underground', arrow: '→', destinationStationId: 'nagawara' },
+      { platformNumber: 2, direction: 'TO S.G. PALYA', lineId: 'pink_underground', arrow: '←', destinationStationId: 'swagath_road_cross' },
     ],
   },
   pottery_town: {
@@ -1252,11 +1254,11 @@ export const STATIONS: Record<string, StationConfig> = {
     kannadaName: 'ಪಾಟರ್ ಟೌನ್',
     lat: 13.0030,
     lon: 77.6050,
-    lines: ['pink'],
+    lines: ['pink_underground'],
     facilities: ['lift', 'restrooms'],
     platforms: [
-      { platformNumber: 1, direction: 'TO NAGAWARA', lineId: 'pink', arrow: '→', destinationStationId: 'nagawara' },
-      { platformNumber: 2, direction: 'TO KALENA AGRAHARA', lineId: 'pink', arrow: '←', destinationStationId: 'kalena_agrahara' },
+      { platformNumber: 1, direction: 'TO NAGAWARA', lineId: 'pink_underground', arrow: '→', destinationStationId: 'nagawara' },
+      { platformNumber: 2, direction: 'TO S.G. PALYA', lineId: 'pink_underground', arrow: '←', destinationStationId: 'swagath_road_cross' },
     ],
   },
   tannery_road: {
@@ -1265,11 +1267,11 @@ export const STATIONS: Record<string, StationConfig> = {
     kannadaName: 'ಟ್ಯಾನರಿ ರಸ್ತೆ',
     lat: 13.0100,
     lon: 77.6110,
-    lines: ['pink'],
+    lines: ['pink_underground'],
     facilities: ['lift', 'restrooms'],
     platforms: [
-      { platformNumber: 1, direction: 'TO NAGAWARA', lineId: 'pink', arrow: '→', destinationStationId: 'nagawara' },
-      { platformNumber: 2, direction: 'TO KALENA AGRAHARA', lineId: 'pink', arrow: '←', destinationStationId: 'kalena_agrahara' },
+      { platformNumber: 1, direction: 'TO NAGAWARA', lineId: 'pink_underground', arrow: '→', destinationStationId: 'nagawara' },
+      { platformNumber: 2, direction: 'TO S.G. PALYA', lineId: 'pink_underground', arrow: '←', destinationStationId: 'swagath_road_cross' },
     ],
   },
   venkateshpura: {
@@ -1278,11 +1280,11 @@ export const STATIONS: Record<string, StationConfig> = {
     kannadaName: 'ವೆಂಕಟೇಶಪುರ',
     lat: 13.0180,
     lon: 77.6180,
-    lines: ['pink'],
+    lines: ['pink_underground'],
     facilities: ['lift', 'restrooms'],
     platforms: [
-      { platformNumber: 1, direction: 'TO NAGAWARA', lineId: 'pink', arrow: '→', destinationStationId: 'nagawara' },
-      { platformNumber: 2, direction: 'TO KALENA AGRAHARA', lineId: 'pink', arrow: '←', destinationStationId: 'kalena_agrahara' },
+      { platformNumber: 1, direction: 'TO NAGAWARA', lineId: 'pink_underground', arrow: '→', destinationStationId: 'nagawara' },
+      { platformNumber: 2, direction: 'TO S.G. PALYA', lineId: 'pink_underground', arrow: '←', destinationStationId: 'swagath_road_cross' },
     ],
   },
   kadugondanahalli: {
@@ -1291,11 +1293,11 @@ export const STATIONS: Record<string, StationConfig> = {
     kannadaName: 'ಕಾಡುಗೊಂಡನಹಳ್ಳಿ',
     lat: 13.0270,
     lon: 77.6220,
-    lines: ['pink'],
+    lines: ['pink_underground'],
     facilities: ['lift', 'restrooms'],
     platforms: [
-      { platformNumber: 1, direction: 'TO NAGAWARA', lineId: 'pink', arrow: '→', destinationStationId: 'nagawara' },
-      { platformNumber: 2, direction: 'TO KALENA AGRAHARA', lineId: 'pink', arrow: '←', destinationStationId: 'kalena_agrahara' },
+      { platformNumber: 1, direction: 'TO NAGAWARA', lineId: 'pink_underground', arrow: '→', destinationStationId: 'nagawara' },
+      { platformNumber: 2, direction: 'TO S.G. PALYA', lineId: 'pink_underground', arrow: '←', destinationStationId: 'swagath_road_cross' },
     ],
   },
   nagawara: {
@@ -1304,11 +1306,11 @@ export const STATIONS: Record<string, StationConfig> = {
     kannadaName: 'ನಾಗವಾರ',
     lat: 13.0420,
     lon: 77.6250,
-    lines: ['pink', 'blue'],
+    lines: ['pink_underground', 'blue'],
     isInterchange: true,
     facilities: ['parking', 'lift', 'restrooms', 'atm', 'feederBus', 'wheelchair'],
     platforms: [
-      { platformNumber: 1, direction: 'TO KALENA AGRAHARA', lineId: 'pink', arrow: '←', destinationStationId: 'kalena_agrahara' },
+      { platformNumber: 1, direction: 'TO S.G. PALYA', lineId: 'pink_underground', arrow: '←', destinationStationId: 'swagath_road_cross' },
       { platformNumber: 2, direction: 'TO KIA TERMINALS', lineId: 'blue', arrow: '→', destinationStationId: 'kia_terminals' },
       { platformNumber: 3, direction: 'TO CENTRAL SILK BOARD', lineId: 'blue', arrow: '←', destinationStationId: 'central_silk_board' },
     ],
@@ -1693,8 +1695,8 @@ export function registerOrUpdateStation(station: Partial<StationConfig> & { id: 
 
 
 /**
- * High resolution track polylines for smooth animation and snapping
- * Traces real geographical alignment including underground curves between MG Road & Magadi Road
+ * Track polylines connecting ordered station coordinates for map rendering and snapping.
+ * Returns straight station-to-station segments derived from LINES_CONFIG and STATIONS.
  */
 export function getLinePolyline(lineId: LineId): [number, number][] {
   const line = LINES_CONFIG[lineId];

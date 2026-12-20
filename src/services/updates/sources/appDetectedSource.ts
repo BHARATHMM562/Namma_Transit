@@ -102,7 +102,7 @@ export class AppDetectedSource implements UpdateFetcher {
         category: 'service_impact',
         importanceLevel: 'standard',
         lineId: 'green',
-        affectedStationIds: ['yeshwanthpur', 'sandal_soap_factory'],
+        affectedStationIds: ['yeshwantpur', 'sandal_soap_factory'],
         isServiceImpacting: false,
       },
     ];

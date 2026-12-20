@@ -178,6 +178,7 @@ export const UpdatesView: React.FC<UpdatesViewProps> = ({ onSelectStation }) => 
             text: cfg.name,
           };
         case 'pink':
+        case 'pink_underground':
           return {
             className: 'px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wider bg-pink-100 text-pink-900 border border-pink-300 shadow-xs',
             text: cfg.name,
@@ -283,7 +284,9 @@ export const UpdatesView: React.FC<UpdatesViewProps> = ({ onSelectStation }) => 
         <div className="flex items-start justify-between gap-3">
           <div>
             <div className="flex items-center gap-2 flex-wrap">
-              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white flex items-center gap-2.5">
+              <h1 className={`text-2xl sm:text-3xl font-extrabold tracking-tight flex items-center gap-2.5 ${
+                isDark ? 'text-white' : 'text-slate-900'
+              }`}>
                 <span>Network Updates</span>
               </h1>
               <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider border shadow-xs ${
@@ -295,7 +298,9 @@ export const UpdatesView: React.FC<UpdatesViewProps> = ({ onSelectStation }) => 
                 5 Multi-Sources • 15-Day Rolling
               </span>
             </div>
-            <p className="text-xs sm:text-sm text-slate-400 mt-1 font-medium">
+            <p className={`text-xs sm:text-sm mt-1 font-medium ${
+              isDark ? 'text-slate-400' : 'text-slate-600'
+            }`}>
               Aggregated from BMRCL Press Releases, X/Twitter, GTFS Alerts, Verified News & Telemetry.
             </p>
           </div>
@@ -304,10 +309,10 @@ export const UpdatesView: React.FC<UpdatesViewProps> = ({ onSelectStation }) => 
             id="btn-refresh-updates"
             onClick={handleManualRefresh}
             disabled={isRefreshing}
-            className={`p-2.5 rounded-2xl border shadow-lg backdrop-blur-xl transition-all cursor-pointer shrink-0 active:scale-95 ${
+            className={`p-2.5 rounded-2xl border shadow-lg backdrop-blur-xl transition-all cursor-pointer shrink-0 btn-tactile ${
               isDark
                 ? 'bg-slate-800/60 hover:bg-slate-700/70 text-slate-300 hover:text-white border-white/10'
-                : 'bg-white/90 hover:bg-slate-100 text-slate-700 hover:text-slate-900 border-slate-300/80'
+                : 'bg-white/90 hover:bg-slate-100 text-slate-700 hover:text-slate-900 border-slate-300/80 shadow-sm'
             }`}
             title="Refresh All Multi-Source Feeds"
           >
@@ -514,7 +519,7 @@ export const UpdatesView: React.FC<UpdatesViewProps> = ({ onSelectStation }) => 
           <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
             <button
               onClick={() => setSelectedLineFilter('all')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer shrink-0 border ${
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer shrink-0 border btn-tactile ${
                 selectedLineFilter === 'all'
                   ? isDark
                     ? 'bg-purple-600/30 text-purple-200 border-purple-500/50 shadow-xs'
@@ -536,7 +541,7 @@ export const UpdatesView: React.FC<UpdatesViewProps> = ({ onSelectStation }) => 
                 <button
                   key={lineId}
                   onClick={() => setSelectedLineFilter(lineId)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer shrink-0 border flex items-center gap-1.5 ${
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer shrink-0 border flex items-center gap-1.5 btn-tactile ${
                     isSelected
                       ? isDark
                         ? 'text-white shadow-xs'
@@ -560,7 +565,7 @@ export const UpdatesView: React.FC<UpdatesViewProps> = ({ onSelectStation }) => 
 
             <button
               onClick={() => setSelectedLineFilter('network')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer shrink-0 border ${
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer shrink-0 border btn-tactile ${
                 selectedLineFilter === 'network'
                   ? isDark
                     ? 'bg-cyan-600/30 text-cyan-200 border-cyan-500/50 shadow-xs'
@@ -589,7 +594,7 @@ export const UpdatesView: React.FC<UpdatesViewProps> = ({ onSelectStation }) => 
                 <button
                   key={cat.id}
                   onClick={() => setSelectedCategory(cat.id)}
-                  className={`px-3 py-1.5 rounded-xl font-bold uppercase tracking-wider transition-all cursor-pointer shrink-0 border flex items-center gap-1.5 ${
+                  className={`px-3 py-1.5 rounded-xl font-bold uppercase tracking-wider transition-all cursor-pointer shrink-0 border flex items-center gap-1.5 btn-tactile ${
                     isSelected
                       ? isDark
                         ? 'bg-white/20 text-white border-white/40 shadow-sm'

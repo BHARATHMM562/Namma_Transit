@@ -1,27 +1,12 @@
 import { TrainPosition, LineId } from '../types';
-import { LINES_CONFIG, getOperationalLines, isLineCurrentlyOperational } from '../config/lines.config';
-import { STATIONS, getLinePolyline, registerOrUpdateStation } from '../data/gtfsData';
+import { LINES_CONFIG } from '../config/lines.config';
+import { STATIONS, getLinePolyline } from '../data/gtfsData';
 
 import { crowdsourceStore } from './crowdsourceStore';
 import { userLocationService, computeDistanceMeters } from './userLocationService';
 import { gtfsRealtimeService } from './gtfsRealtimeService';
-import { gtfsHybridMatcher } from './gtfsHybridMatcher';
-import { liveAlertsService } from './liveAlertsService';
 import { gtfsScheduleService } from './gtfsScheduleService';
 import { getScheduledHeadway } from '../config/timetableFrequencies.config';
-
-export interface ActiveTripSpec {
-  tripId: string;
-  trainId: string;
-  lineId: LineId;
-  direction: 'forward' | 'backward';
-  isShortTurn: boolean;
-  headsign: string;
-  startStationIndex: number;
-  endStationIndex: number;
-  offsetSeconds: number; // Staggered departure offset
-  speedMultiplier: number;
-}
 
 /**
  * Checks whether Namma Metro commercial revenue operations are currently active.
@@ -30,102 +15,6 @@ export interface ActiveTripSpec {
 export function isNetworkOperationalAt(date: Date = new Date()): boolean {
   return gtfsScheduleService.getActiveTrips(date.getTime()).length > 0;
 }
-
-
-/**
- * Dynamically builds the complete active fleet of trains running across Namma Metro network.
- * Spaced across every line according to official peak/non-peak headways (3.5 - 6 mins).
- */
-function generateActiveFleetSpecs(date: Date = new Date()): ActiveTripSpec[] {
-  const specs: ActiveTripSpec[] = [];
-  const operationalLines = getOperationalLines(true, date);
-
-  operationalLines.forEach((line) => {
-    const stationCount = line.stations.length;
-    if (stationCount < 2) return;
-
-    // Average stop duration ~90s (60s run + 30s dwell)
-    const headwaySeconds = Math.round(line.headwaysMinutes.peak * 60);
-    const tripTotalSeconds = (stationCount - 1) * 90;
-    // Number of active rakes needed per direction to maintain headway
-    const trainsPerDirection = Math.max(3, Math.min(10, Math.ceil(tripTotalSeconds / headwaySeconds)));
-
-    // Forward Direction (e.g. Challaghatta -> Whitefield, Madavara -> Silk Institute, RV Road -> Bommasandra)
-    const forwardDestStation = STATIONS[line.stations[stationCount - 1]];
-    const forwardDestName = forwardDestStation ? forwardDestStation.name : 'Terminal';
-
-    for (let i = 0; i < trainsPerDirection; i++) {
-      const isShortTurn = i === 2 && line.shortTurnTermini && line.shortTurnTermini.length > 0;
-      let endIdx = stationCount - 1;
-      let headsign = `To ${forwardDestName}`;
-
-      if (isShortTurn && line.shortTurnTermini) {
-        const shortTurn = line.shortTurnTermini[0];
-        const shortTurnIdx = line.stations.indexOf(shortTurn.stationId);
-        if (shortTurnIdx > 0) {
-          endIdx = shortTurnIdx;
-          headsign = `To ${shortTurn.name} [Short-turn]`;
-        }
-      }
-
-      const trainNumber = 101 + i * 2;
-      const prefix = line.id.length >= 2 ? line.id.substring(0, 2).toUpperCase() : 'TR';
-
-      specs.push({
-        tripId: `${line.id}_fwd_${i + 1}`,
-        trainId: `${prefix}-${trainNumber}`,
-        lineId: line.id,
-        direction: 'forward',
-        isShortTurn,
-        headsign,
-        startStationIndex: 0,
-        endStationIndex: endIdx,
-        offsetSeconds: i * headwaySeconds,
-        speedMultiplier: 0.98 + (i % 3) * 0.02,
-      });
-    }
-
-    // Backward Direction (e.g. Whitefield -> Challaghatta, Silk Institute -> Madavara, Bommasandra -> RV Road)
-    const backwardDestStation = STATIONS[line.stations[0]];
-    const backwardDestName = backwardDestStation ? backwardDestStation.name : 'Terminal';
-
-    for (let i = 0; i < trainsPerDirection; i++) {
-      const isShortTurn = i === 1 && line.shortTurnTermini && line.shortTurnTermini.length > 1;
-      let endIdx = 0;
-      let headsign = `To ${backwardDestName}`;
-
-      if (isShortTurn && line.shortTurnTermini) {
-        const shortTurn = line.shortTurnTermini[1] || line.shortTurnTermini[0];
-        const shortTurnIdx = line.stations.indexOf(shortTurn.stationId);
-        if (shortTurnIdx > 0) {
-          endIdx = shortTurnIdx;
-          headsign = `To ${shortTurn.name} [Short-turn]`;
-        }
-      }
-
-      const trainNumber = 202 + i * 2;
-      const prefix = line.id.length >= 2 ? line.id.substring(0, 2).toUpperCase() : 'TR';
-
-
-      specs.push({
-        tripId: `${line.id}_bwd_${i + 1}`,
-        trainId: `${prefix}-${trainNumber}`,
-        lineId: line.id,
-        direction: 'backward',
-        isShortTurn,
-        headsign,
-        startStationIndex: stationCount - 1,
-        endStationIndex: endIdx,
-        offsetSeconds: Math.floor(i * headwaySeconds + headwaySeconds / 2),
-        speedMultiplier: 0.99 + (i % 2) * 0.02,
-      });
-    }
-  });
-
-  return specs;
-}
-
-const FLEET_SPECS: ActiveTripSpec[] = generateActiveFleetSpecs();
 
 /**
  * Calculates distance in meters between two lat/lon points using Haversine formula
@@ -426,7 +315,6 @@ class PositionEngine {
         lat: finalLat,
         lon: finalLon,
         speedKmph: Math.round(speedKmph),
-        speedKmH: Math.round(speedKmph),
         status,
         source,
         crowdsourcedRiderCount: riderCount,

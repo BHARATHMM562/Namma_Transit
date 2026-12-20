@@ -1,5 +1,7 @@
 @import "tailwindcss";
 
+@custom-variant light (&:where(.light, .light *));
+
 @layer base {
   :root {
     --glass-canvas-bg: #030712;
@@ -20,6 +22,13 @@
     --text-primary: #f8fafc;
     --text-secondary: #cbd5e1;
     --text-muted: #94a3b8;
+
+    /* Material Design Motion Curves */
+    --ease-material-enter: cubic-bezier(0.05, 0.7, 0.1, 1.0);
+    --ease-material-exit: cubic-bezier(0.3, 0.0, 0.8, 0.15);
+    --ease-material-standard: cubic-bezier(0.2, 0.0, 0, 1.0);
+    --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 
     /* 5 Exact Dark Mode Colors: #fc0000, #31ff00, #fbff00, #00f6ff, #b000ff */
     --c-red: #fc0000;
@@ -69,14 +78,18 @@
     --brand-red: #e8c5ca;
   }
 
+  html, body {
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior-y: none;
+  }
 
   body {
     font-family: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
     background-color: var(--glass-canvas-bg);
     color: var(--text-primary);
-    transition: background-color 0.3s ease, color 0.3s ease;
+    transition: background-color 0.25s var(--ease-material-standard), color 0.25s var(--ease-material-standard);
     overflow-x: hidden;
-    min-height: 100vh;
+    min-height: 100dvh;
   }
 
   html.light body {
@@ -98,22 +111,6 @@
   scrollbar-width: none;
 }
 
-/* Smooth global color cross-fade for seamless dark/light theme switching */
-body,
-.app-root,
-header#main-header,
-nav#bottom-navigation-bar,
-.glass-panel,
-.glass-card,
-.glass-modal,
-.glass-input,
-.glass-pill,
-.glass-dropdown,
-button,
-h1, h2, h3, h4, h5, h6,
-p, span, label {
-  transition: background-color 0.25s ease, border-color 0.25s ease, color 0.25s ease;
-}
 
 /* MapLibre GL Map Container Dark / Light Styles */
 .maplibregl-map {
@@ -359,90 +356,10 @@ html.light nav#bottom-navigation-bar {
   box-shadow: 0 -8px 24px rgba(31, 38, 135, 0.08), var(--glass-specular);
 }
 
-html.light .bg-slate-900\/50,
-html.light .bg-slate-900\/60,
-html.light .bg-slate-900\/70,
-html.light .bg-slate-900\/80,
-html.light .bg-slate-900\/85,
-html.light .bg-slate-900\/90,
-html.light .bg-slate-900\/95,
-html.light .bg-slate-900 {
-  background-color: var(--glass-panel-bg) !important;
-  border-color: var(--glass-border) !important;
-  box-shadow: var(--glass-shadow), var(--glass-specular);
-}
-
-html.light .bg-slate-800\/40,
-html.light .bg-slate-800\/50,
-html.light .bg-slate-800\/60,
-html.light .bg-slate-800\/80,
-html.light .bg-slate-800 {
-  background-color: var(--glass-card-bg) !important;
-  border-color: var(--glass-border) !important;
-  box-shadow: var(--glass-shadow), var(--glass-specular);
-}
-
-html.light .bg-slate-950\/30,
-html.light .bg-slate-950\/40,
-html.light .bg-slate-950\/50,
-html.light .bg-slate-950\/60,
-html.light .bg-slate-950\/70,
-html.light .bg-slate-950\/80,
-html.light .bg-slate-950\/90,
-html.light .bg-slate-950 {
-  background-color: rgba(248, 250, 252, 0.88) !important;
-  border-color: var(--glass-border) !important;
-  box-shadow: inset 0 1px 1px 0 rgba(255, 255, 255, 0.95);
-}
-
-html.light .border-white\/5,
-html.light .border-white\/10,
-html.light .border-white\/15,
-html.light .border-white\/20,
-html.light .border-white\/30 {
-  border-color: var(--glass-border) !important;
-}
-
-html.light .text-white:not(.bg-purple-600):not(.bg-purple-700):not(.bg-emerald-600):not(.bg-cyan-600):not(.bg-slate-900):not(.keep-white) {
-  color: #0f172a !important;
-}
-
-html.light .text-slate-100,
-html.light .text-slate-200 {
-  color: #0f172a !important;
-}
-
-html.light .text-slate-300 {
-  color: #1e293b !important;
-}
-
-html.light .text-slate-400 {
-  color: #334155 !important;
-}
-
-html.light .text-slate-500 {
-  color: #64748b !important;
-}
-
-/* Ensure purple highlight selected elements in light mode always have high-contrast black text */
-html.light .bg-purple-600\/30,
-html.light .bg-purple-600\/35,
-html.light .bg-purple-500\/20,
-html.light .bg-purple-500\/25,
-html.light .bg-purple-500\/30,
+/* Ensure high-contrast purple highlights in light mode */
 html.light .bg-purple-100,
 html.light .bg-purple-200 {
-  color: #000000 !important;
-}
-
-html.light .bg-purple-600\/30 *,
-html.light .bg-purple-600\/35 *,
-html.light .bg-purple-500\/20 *,
-html.light .bg-purple-500\/25 *,
-html.light .bg-purple-500\/30 *,
-html.light .bg-purple-100 *,
-html.light .bg-purple-200 * {
-  color: #000000 !important;
+  color: #3b0764;
 }
 
 html.light input:not(.clean-input):not(.bg-transparent):not(.border-none),
@@ -488,4 +405,100 @@ html.light .ambient-glow {
   box-shadow: 0 0 12px rgba(139, 69, 19, 0.7);
   pointer-events: none;
 }
+
+/* ═══════════════════════════════════════════════════════════════════
+   MATERIAL / ANDROID TACTILE TOUCH & MOTION UTILITIES
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* Strict Tabular Numbers for Jitter-Free Clocks & Timers */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+/* Android Material Tactile Tap Feedback */
+.btn-tactile {
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+  transition: transform 0.14s var(--ease-material-standard), opacity 0.14s ease, background-color 0.14s ease, border-color 0.14s ease;
+  will-change: transform;
+}
+
+.btn-tactile:active {
+  transform: scale(0.965);
+}
+
+/* Interactive Card Touch & Pointer Dynamics */
+.card-tactile {
+  touch-action: manipulation;
+  transition: transform 0.2s var(--ease-material-standard), box-shadow 0.2s ease, border-color 0.2s ease, background-color 0.2s ease;
+  will-change: transform;
+}
+
+.card-tactile:active {
+  transform: scale(0.985);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .card-tactile:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 12px 30px -8px rgba(0, 0, 0, 0.5), var(--glass-specular);
+  }
+  html.light .card-tactile:hover {
+    box-shadow: 0 12px 30px -8px rgba(15, 23, 42, 0.12), var(--glass-specular);
+  }
+  .btn-tactile:hover {
+    filter: brightness(1.06);
+  }
+}
+
+/* Mobile-Native Inputs: Prevent auto-zoom by enforcing 16px min size */
+@media (max-width: 640px) {
+  input, select, textarea {
+    font-size: 16px !important;
+  }
+}
+
+/* Safe Area Utility Classes */
+.pt-safe {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+.pb-safe {
+  padding-bottom: max(env(safe-area-inset-bottom, 0px), 12px);
+}
+
+/* Material Dialog / Popover Transitions (No scale(0) pops) */
+@keyframes materialDialogIn {
+  from {
+    opacity: 0;
+    transform: scale(0.95) translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.animate-material-in {
+  animation: materialDialogIn 0.22s var(--ease-material-enter) forwards;
+  will-change: transform, opacity;
+}
+
+/* Smooth Pulse for Live Status Indicators */
+@keyframes livePulseDot {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.35);
+    opacity: 0.75;
+  }
+}
+
+.animate-live-pulse {
+  animation: livePulseDot 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
 

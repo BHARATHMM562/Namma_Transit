@@ -15,6 +15,7 @@ export const THEME_PALETTES = {
     yellow: '#fbff00',
     blue: '#00f6ff',
     pink: '#ec4899',
+    pink_underground: '#ec4899',
     red: '#fc0000',
     orange: '#f97316',
   },
@@ -24,6 +25,7 @@ export const THEME_PALETTES = {
     yellow: '#FFCC00', // Pure, radiant transit yellow (100% yellow, NOT orange)
     blue: '#0284C7',   // Vibrant deep transit cyan-blue
     pink: '#DB2777',   // Rich vibrant magenta-pink
+    pink_underground: '#DB2777',
     red: '#DC2626',    // Bold transit crimson red
     orange: '#EA580C', // Rich vibrant transit orange
   },
@@ -244,21 +246,21 @@ export const LINES_CONFIG: Record<string, LineConfig> = {
 
   pink: {
     id: 'pink',
-    name: 'Pink Line (Phase 2)',
+    name: 'Pink Line',
     kannadaName: 'ಗುಲಾಬಿ ಮಾರ್ಗ',
     color: '#ec4899',
     accentColor: '#ec4899',
     textColor: '#ffffff',
     gtfsRouteId: 'BMRCL_P2',
-    status: 'upcoming', // Pre-registered upcoming line (Service starts late 2026 per GTFS schedule)
-    serviceStartDate: '2026-12-31',
-    headwaysMinutes: { peak: 4.5, nonPeak: 8, night: 15 },
-    operationalHours: { start: '05:00', end: '23:00' },
+    status: 'operational', // Phase 1 elevated stretch opened Nov 14, 2026 (7.5 km, 6 stations)
+    serviceStartDate: '2026-11-14',
+    headwaysMinutes: { peak: 8, nonPeak: 10, night: 10 },
+    operationalHours: { start: '06:00', end: '22:54' },
     termini: {
       startStationId: 'kalena_agrahara',
-      endStationId: 'nagawara',
+      endStationId: 'swagath_road_cross',
       startName: 'Kalena Agrahara',
-      endName: 'Nagawara',
+      endName: 'S.G. Palya (Tavarekere)',
     },
     stations: [
       'kalena_agrahara',
@@ -266,6 +268,29 @@ export const LINES_CONFIG: Record<string, LineConfig> = {
       'iim_bangalore',
       'jp_nagar_4th_phase',
       'jayadeva_hospital',
+      'swagath_road_cross',
+    ],
+  },
+
+  pink_underground: {
+    id: 'pink_underground',
+    name: 'Pink Line (Underground)',
+    kannadaName: 'ಗುಲಾಬಿ ಮಾರ್ಗ (ಭೂಗತ)',
+    color: '#ec4899',
+    accentColor: '#ec4899',
+    textColor: '#ffffff',
+    gtfsRouteId: 'BMRCL_P2_UG',
+    status: 'upcoming', // Underground section targeted for mid-2027
+    serviceStartDate: '2027-06-30',
+    headwaysMinutes: { peak: 4.5, nonPeak: 8, night: 15 },
+    operationalHours: { start: '05:00', end: '23:00' },
+    termini: {
+      startStationId: 'swagath_road_cross',
+      endStationId: 'nagawara',
+      startName: 'S.G. Palya (Tavarekere)',
+      endName: 'Nagawara',
+    },
+    stations: [
       'swagath_road_cross',
       'dairy_circle',
       'lakkasandra',

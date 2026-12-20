@@ -183,7 +183,7 @@ class LiveAlertsService {
         description: 'Synchronized feeder bus services (MF-series) coordinated with peak Purple Line train arrivals at K.R. Pura and Baiyappanahalli interchanges to streamline IT corridor connectivity.',
         timeAgo: '2 days ago (Morning)',
         timestamp: now - 2 * dayMs - 1 * hourMs,
-        affectedStationIds: ['kr_puram', 'baiyappanahalli', 'swami_vivekananda_road'],
+        affectedStationIds: ['kr_pura', 'baiyappanahalli', 'swami_vivekananda_road'],
         severity: 'info',
       },
       {
@@ -255,7 +255,7 @@ class LiveAlertsService {
         description: 'Synchronization and timing test runs of automated platform screen doors successfully carried out during non-revenue hours across underground stations.',
         timeAgo: '4 days ago (Morning)',
         timestamp: now - 4 * dayMs - 2 * hourMs,
-        affectedStationIds: ['majestic', 'central_college', 'sir_m_visveshwaraya'],
+        affectedStationIds: ['majestic', 'sir_m_visveshwaraya'],
         severity: 'info',
       },
       {
@@ -362,7 +362,7 @@ class LiveAlertsService {
         description: 'Catenary wire tensioning and pantograph contact strip inspections successfully completed during early morning non-revenue hours.',
         timeAgo: '7 days ago (Morning)',
         timestamp: now - 7 * dayMs - 2 * hourMs,
-        affectedStationIds: ['yeshwanthpur', 'sandal_soap_factory'],
+        affectedStationIds: ['yeshwantpur', 'sandal_soap_factory'],
         severity: 'info',
       },
       {
@@ -373,7 +373,7 @@ class LiveAlertsService {
         description: 'Special student smart card enrollment and renewal counters made functional at Central College and Banashankari stations.',
         timeAgo: '7 days ago (Midday)',
         timestamp: now - 7 * dayMs - 6 * hourMs,
-        affectedStationIds: ['central_college', 'banashankari'],
+        affectedStationIds: ['sir_m_visveshwaraya', 'banashankari'],
         severity: 'info',
       },
       {
@@ -409,7 +409,7 @@ class LiveAlertsService {
         description: 'Special commemorative tricolor illumination at Cubbon Park, Vidhana Soudha, and MG Road. Additional trains operated throughout the holiday.',
         timeAgo: '8 days ago (Midday)',
         timestamp: now - 8 * dayMs - 5 * hourMs,
-        affectedStationIds: ['cubbon_park', 'vidhana_soudha', 'mg_road'],
+        affectedStationIds: ['cubbon_park', 'dr_br_ambedkar_vidhana_soudha', 'mg_road'],
         severity: 'info',
       },
       {
@@ -775,10 +775,12 @@ class LiveAlertsService {
 
   private updateTimestamps(forceSave = false) {
     const now = Date.now();
+    let changed = false;
 
     // If alerts are empty, regenerate baseline 15-day announcements
     if (this.alerts.length === 0) {
       this.alerts = this.generateDailyBaselineAlerts();
+      changed = true;
     }
 
     this.alerts = this.alerts.map((alert) => {
@@ -794,10 +796,15 @@ class LiveAlertsService {
         const mins = Math.floor(diffMs / (60 * 1000));
         timeAgo = `${mins} min${mins > 1 ? 's' : ''} ago`;
       }
+      if (alert.timeAgo !== timeAgo) {
+        changed = true;
+      }
       return { ...alert, timeAgo };
     });
 
-    this.saveAlerts();
+    if (forceSave || changed) {
+      this.saveAlerts();
+    }
   }
 
   /**

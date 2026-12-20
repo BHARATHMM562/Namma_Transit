@@ -4,7 +4,7 @@ import { TrainPosition } from '../types';
 import { LINES_CONFIG, getLineColor } from '../config/lines.config';
 import { STATIONS } from '../data/gtfsData';
 import { crowdsourceStore } from '../services/crowdsourceStore';
-import { settingsService } from '../services/settingsService';
+import { useTheme } from '../context/ThemeContext';
 import { userLocationService, computeDistanceMeters } from '../services/userLocationService';
 
 interface TrainDetailModalProps {
@@ -15,7 +15,7 @@ interface TrainDetailModalProps {
 
 export const TrainDetailModal: React.FC<TrainDetailModalProps> = ({ train, onClose, onSelectStation }) => {
   const [activeRide, setActiveRide] = useState(crowdsourceStore.getActiveRide());
-  const isDark = settingsService.isDark();
+  const { isDark } = useTheme();
 
   useEffect(() => {
     return crowdsourceStore.subscribe(() => {
@@ -57,7 +57,11 @@ export const TrainDetailModal: React.FC<TrainDetailModalProps> = ({ train, onClo
     >
       <div
         id="train-detail-modal"
-        className="w-full max-w-lg bg-slate-900/90 backdrop-blur-2xl rounded-t-3xl sm:rounded-3xl shadow-[0_16px_50px_rgba(0,0,0,0.7)] border border-white/15 overflow-hidden animate-in slide-in-from-bottom duration-300 max-h-[85vh] flex flex-col"
+        className={`w-full max-w-lg backdrop-blur-2xl rounded-t-3xl sm:rounded-3xl shadow-[0_16px_50px_rgba(0,0,0,0.5)] border overflow-hidden animate-material-in max-h-[85vh] flex flex-col ${
+          isDark
+            ? 'bg-slate-900/95 border-white/15 text-white'
+            : 'bg-white/95 border-slate-200 text-slate-900'
+        }`}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header Strip with Line Color */}

@@ -1,0 +1,92 @@
+{
+  "schema_version": 1,
+  "diagram_type": "sequence",
+  "meta": {
+    "title": "Web Request: Redis Cache-Aside & PostgreSQL Fallback",
+    "output": "diagrams/web-request-cache-miss.html",
+    "viewBox": [1080, 600],
+    "column_fit": "spread",
+    "animation": "trace",
+    "quality_profile": "showcase",
+    "views": [
+      {
+        "id": "browser-request",
+        "label": "Client request and cache check",
+        "focus": ["user", "browser", "api", "redis"],
+        "note": "The user initiates an action, browser sends the HTTP request, and API checks Redis."
+      },
+      {
+        "id": "db-query-and-fill",
+        "label": "Database query & cache fill",
+        "focus": ["api", "redis", "postgres"],
+        "note": "On cache miss, PostgreSQL supplies the source data and the cache is repopulated."
+      },
+      {
+        "id": "response-to-client",
+        "label": "Response return & render",
+        "focus": ["postgres", "api", "browser", "user"],
+        "note": "The API delivers the 200 OK payload back to the browser to render the updated UI."
+      }
+    ]
+  },
+  "participants": [
+    { "id": "user", "type": "external", "label": "End User", "sublabel": "Browser Session" },
+    { "id": "browser", "type": "frontend", "label": "Web Browser", "sublabel": "Client App" },
+    { "id": "api", "type": "backend", "label": "API Server", "sublabel": "Express Handler" },
+    { "id": "redis", "type": "database", "label": "Redis Cache", "sublabel": "Key-Value Store", "brand": "redis" },
+    { "id": "postgres", "type": "database", "label": "PostgreSQL", "sublabel": "Primary DB", "brand": "postgresql" }
+  ],
+  "segments": [
+    { "from": 150, "to": 280, "label": "1. Request & Cache Lookup" },
+    { "from": 290, "to": 415, "label": "2. Cache Miss & Database Query" },
+    { "from": 425, "to": 525, "label": "3. Cache Fill & HTTP Response" }
+  ],
+  "messages": [
+    { "id": "msg-click", "from": "user", "to": "browser", "y": 165, "label": "User Interaction", "variant": "default" },
+    { "id": "msg-get", "from": "browser", "to": "api", "y": 200, "label": "GET /api/v1/resource", "variant": "emphasis" },
+    { "id": "msg-check-cache", "from": "api", "to": "redis", "y": 235, "label": "GET cache:item:101", "variant": "default" },
+    { "id": "msg-cache-miss", "from": "redis", "to": "api", "y": 270, "label": "(nil) - Cache Miss", "variant": "return" },
+    { "id": "msg-db-query", "from": "api", "to": "postgres", "y": 310, "label": "SELECT * FROM items WHERE id=101", "variant": "emphasis" },
+    { "id": "msg-db-result", "from": "postgres", "to": "api", "y": 350, "label": "Row Data Found", "variant": "return" },
+    { "id": "msg-fill-cache", "from": "api", "to": "redis", "y": 390, "label": "SETEX cache:item:101 3600 {...}", "variant": "dashed" },
+    { "id": "msg-cache-ack", "from": "redis", "to": "api", "y": 430, "label": "OK (Cached)", "variant": "return" },
+    { "id": "msg-http-response", "from": "api", "to": "browser", "y": 465, "label": "200 OK (JSON Payload)", "variant": "return" },
+    { "id": "msg-render-ui", "from": "browser", "to": "user", "y": 505, "label": "Render Updated UI", "variant": "return" }
+  ],
+  "activations": [
+    { "participant": "browser", "from": 160, "to": 510, "type": "frontend" },
+    { "participant": "api", "from": 195, "to": 470, "type": "backend" },
+    { "participant": "redis", "from": 230, "to": 275, "type": "database" },
+    { "participant": "postgres", "from": 305, "to": 355, "type": "database" },
+    { "participant": "redis", "from": 385, "to": 435, "type": "database" }
+  ],
+  "cards": [
+    {
+      "dot": "emerald",
+      "title": "Client Request",
+      "items": [
+        "User triggers data fetch inside browser application",
+        "Browser executes GET /api/v1/resource over HTTPS",
+        "API Gateway/Server validates and handles request routing"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Cache-Aside Pattern",
+      "items": [
+        "API checks in-memory Redis for active key",
+        "Redis returns (nil) indicating a cache miss",
+        "PostgreSQL query executed to fetch authoritative record"
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "Cache Fill & Response",
+      "items": [
+        "API repopulates Redis with configured 1-hour TTL",
+        "200 OK with JSON serialized data sent to client",
+        "Subsequent requests achieve sub-millisecond cache hits"
+      ]
+    }
+  ]
+}

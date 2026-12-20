@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Search, X, MapPin, ArrowRight } from 'lucide-react';
 import { STATIONS } from '../data/gtfsData';
 import { LINES_CONFIG, getLineColor, isStationOperational } from '../config/lines.config';
-import { settingsService } from '../services/settingsService';
+import { useTheme } from '../context/ThemeContext';
 
 interface SearchModalProps {
   isOpen: boolean;
@@ -12,7 +12,7 @@ interface SearchModalProps {
 
 export const SearchModal: React.FC<SearchModalProps> = ({ isOpen, onClose, onSelectStation }) => {
   const [query, setQuery] = useState('');
-  const isDark = settingsService.isDark();
+  const { isDark } = useTheme();
 
   if (!isOpen) return null;
 
@@ -32,11 +32,17 @@ export const SearchModal: React.FC<SearchModalProps> = ({ isOpen, onClose, onSel
     >
       <div
         id="search-modal"
-        className="w-full max-w-lg bg-slate-900/90 backdrop-blur-2xl rounded-3xl shadow-[0_16px_50px_rgba(0,0,0,0.7)] border border-white/15 overflow-hidden animate-in slide-in-from-top-4 flex flex-col max-h-[80vh]"
+        className={`w-full max-w-lg backdrop-blur-2xl rounded-3xl shadow-[0_16px_50px_rgba(0,0,0,0.5)] border overflow-hidden animate-material-in flex flex-col max-h-[80vh] ${
+          isDark
+            ? 'bg-slate-900/95 border-white/15'
+            : 'bg-white/95 border-slate-200'
+        }`}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="p-4 border-b border-white/10 flex items-center gap-3 bg-slate-800/40">
-          <Search className="w-5 h-5 text-slate-400 shrink-0" />
+        <div className={`p-4 border-b flex items-center gap-3 ${
+          isDark ? 'border-white/10 bg-slate-800/40' : 'border-slate-200 bg-slate-50/80'
+        }`}>
+          <Search className={`w-5 h-5 shrink-0 ${isDark ? 'text-slate-400' : 'text-slate-500'}`} />
           <input
             id="input-modal-search"
             type="text"
@@ -44,22 +50,30 @@ export const SearchModal: React.FC<SearchModalProps> = ({ isOpen, onClose, onSel
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search stations, lines or Kannada names..."
-            className="w-full text-base font-bold text-white placeholder:text-slate-500 outline-none bg-transparent clean-input border-none shadow-none focus:outline-none"
+            className={`w-full text-base font-bold outline-none bg-transparent clean-input border-none shadow-none focus:outline-none ${
+              isDark ? 'text-white placeholder:text-slate-500' : 'text-slate-900 placeholder:text-slate-400'
+            }`}
             style={{ background: 'transparent', border: 'none', boxShadow: 'none' }}
           />
           <button
             onClick={onClose}
             aria-label="Close"
-            className="p-1.5 text-slate-400 hover:text-white rounded-full transition-colors cursor-pointer"
+            className={`p-2 rounded-full transition-colors cursor-pointer btn-tactile ${
+              isDark ? 'text-slate-400 hover:text-white hover:bg-white/10' : 'text-slate-500 hover:text-slate-900 hover:bg-slate-100'
+            }`}
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Results List */}
-        <div className="overflow-y-auto p-2 divide-y divide-white/5">
+        <div className={`overflow-y-auto p-2 divide-y ${
+          isDark ? 'divide-white/5' : 'divide-slate-100'
+        }`}>
           {results.length === 0 ? (
-            <div className="text-center py-8 text-slate-400 text-sm">
+            <div className={`text-center py-8 text-sm font-medium ${
+              isDark ? 'text-slate-400' : 'text-slate-500'
+            }`}>
               No stations found matching &quot;{query}&quot;
             </div>
           ) : (
@@ -74,31 +88,47 @@ export const SearchModal: React.FC<SearchModalProps> = ({ isOpen, onClose, onSel
                     onSelectStation(station.id);
                     onClose();
                   }}
-                  className={`w-full px-4 py-3.5 flex items-center justify-between text-left rounded-2xl transition-colors group ${
+                  className={`w-full px-4 py-3.5 min-h-[48px] flex items-center justify-between text-left rounded-2xl transition-all group btn-tactile ${
                     !isOperational
-                      ? 'opacity-40 cursor-not-allowed bg-slate-950/20'
-                      : 'hover:bg-white/10 cursor-pointer'
+                      ? 'opacity-40 cursor-not-allowed'
+                      : isDark
+                      ? 'hover:bg-white/10 cursor-pointer'
+                      : 'hover:bg-purple-50/80 cursor-pointer'
                   }`}
                   title={!isOperational ? 'Station not operational (Under construction)' : undefined}
                 >
                   <div className="flex items-center gap-3">
-                    <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 shadow-inner ${
+                    <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 shadow-inner border ${
                       isOperational
-                        ? 'bg-[var(--c-purple)]/25 border border-[var(--c-purple)]/40 text-[var(--c-purple)]'
-                        : 'bg-slate-800 border border-white/10 text-slate-400'
+                        ? isDark
+                          ? 'bg-purple-500/20 border-purple-500/30 text-purple-300'
+                          : 'bg-purple-100 border-purple-300 text-purple-700'
+                        : isDark
+                        ? 'bg-slate-800 border-white/10 text-slate-400'
+                        : 'bg-slate-200 border-slate-300 text-slate-500'
                     }`}>
                       <MapPin className="w-4 h-4" />
                     </div>
                     <div>
-                      <div className="text-sm font-bold text-white group-hover:text-[var(--c-purple)] flex items-center gap-2">
+                      <div className={`text-sm font-bold flex items-center gap-2 ${
+                        isDark
+                          ? 'text-white group-hover:text-purple-300'
+                          : 'text-slate-900 group-hover:text-purple-700'
+                      }`}>
                         <span>{station.name}</span>
                         {!isOperational && (
-                          <span className="text-[9px] font-black uppercase tracking-wider bg-slate-800 text-slate-400 border border-white/10 px-1.5 py-0.2 rounded">
+                          <span className={`text-[9px] font-black uppercase tracking-wider px-1.5 py-0.2 rounded border ${
+                            isDark
+                              ? 'bg-slate-800 text-slate-400 border-white/10'
+                              : 'bg-slate-100 text-slate-500 border-slate-200'
+                          }`}>
                             Not Operational
                           </span>
                         )}
                       </div>
-                      <div className="text-xs text-slate-400">{station.kannadaName}</div>
+                      <div className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                        {station.kannadaName}
+                      </div>
                     </div>
                   </div>
 
@@ -106,7 +136,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({ isOpen, onClose, onSel
                     {station.lines.map((l) => (
                       <span
                         key={l}
-                        className="px-2 py-0.5 rounded text-[10px] font-black text-white uppercase shadow-sm border border-white/20"
+                        className="px-2 py-0.5 rounded text-[10px] font-black text-white uppercase shadow-xs border border-white/20"
                         style={{
                           backgroundColor: getLineColor(l, isDark),
                           opacity: LINES_CONFIG[l]?.status === 'operational' ? 1 : 0.5,
@@ -116,7 +146,9 @@ export const SearchModal: React.FC<SearchModalProps> = ({ isOpen, onClose, onSel
                       </span>
                     ))}
                     {isOperational && (
-                      <ArrowRight className="w-4 h-4 text-slate-500 group-hover:text-[var(--c-purple)] transition-transform group-hover:translate-x-0.5" />
+                      <ArrowRight className={`w-4 h-4 transition-transform group-hover:translate-x-0.5 ${
+                        isDark ? 'text-slate-500 group-hover:text-purple-300' : 'text-slate-400 group-hover:text-purple-600'
+                      }`} />
                     )}
                   </div>
                 </button>

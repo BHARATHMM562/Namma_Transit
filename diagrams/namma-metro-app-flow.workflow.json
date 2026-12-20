@@ -1,0 +1,102 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "Namma Transit: App Navigation & User Interaction Workflow",
+    "animation": "trace",
+    "quality_profile": "showcase",
+    "views": [
+      {
+        "id": "explore-map",
+        "label": "Launch & Map Exploration",
+        "focus": ["launch", "map_view", "search_modal", "locate_me", "train_modal"],
+        "note": "App launch, interactive vector map navigation, search overlay, and live train inspection."
+      },
+      {
+        "id": "trip-planning",
+        "label": "Station Details & Trip Routing",
+        "focus": ["station_view", "route_planner", "trip_result"],
+        "note": "Selecting station departures, planning origin-destination route, and fare breakdown."
+      },
+      {
+        "id": "alerts-and-settings",
+        "label": "Service Alerts & Management",
+        "focus": ["alerts_view", "settings_tools", "app_lifecycle"],
+        "note": "Line advisories, frequency tables, theme preferences, and app lifecycle state."
+      }
+    ],
+    "output": "diagrams/namma-metro-app-flow.html"
+  },
+  "lanes": [
+    { "id": "ui", "label": "UI & Map Exploration" },
+    { "id": "modals", "label": "Search & Lifecycle" },
+    { "id": "transit", "label": "Station & Route Planner" },
+    { "id": "system", "label": "Service Health & Settings" }
+  ],
+  "phases": [
+    { "id": "init_search", "label": "1. Launch & Search", "fromCol": 0, "toCol": 1 },
+    { "id": "discovery", "label": "2. Map & Station Discovery", "fromCol": 2, "toCol": 3, "variant": "emphasis" },
+    { "id": "action_execution", "label": "3. Routing & Execution", "fromCol": 4, "toCol": 4, "variant": "dashed" }
+  ],
+  "groups": [
+    { "id": "grp_discovery", "label": "Interactive Transit Discovery", "lane": "ui", "fromCol": 1, "toCol": 3, "variant": "emphasis" },
+    { "id": "grp_planning", "label": "Route & Fare Computation", "lane": "transit", "fromCol": 2, "toCol": 4, "variant": "dashed" }
+  ],
+  "mainPath": ["launch", "map_view", "station_view", "route_planner", "trip_result", "settings_tools"],
+  "nodes": [
+    { "id": "launch", "lane": "ui", "col": 0, "type": "external", "label": "App Launch", "sublabel": "GPS & theme init", "width": 120 },
+    { "id": "map_view", "lane": "ui", "col": 1, "type": "frontend", "label": "Live Metro Map", "sublabel": "Tracks, lines & trains", "tag": "Default View", "width": 120 },
+    { "id": "search_modal", "lane": "modals", "col": 1, "type": "frontend", "label": "Search Modal", "sublabel": "Station auto-lookup", "width": 120 },
+    { "id": "locate_me", "lane": "ui", "col": 2, "type": "messagebus", "label": "Locate Me Button", "sublabel": "Center on user GPS", "width": 120 },
+    { "id": "station_view", "lane": "transit", "col": 2, "type": "database", "label": "Station Details", "sublabel": "Platforms & timetables", "width": 120 },
+    { "id": "train_modal", "lane": "ui", "col": 3, "type": "cloud", "label": "Train Live Modal", "sublabel": "Speed, crowding, ETA", "width": 120 },
+    { "id": "route_planner", "lane": "transit", "col": 3, "type": "backend", "label": "Route Planner", "sublabel": "Origin, Dest & swap ⇄", "width": 120 },
+    { "id": "trip_result", "lane": "transit", "col": 4, "type": "backend", "label": "Trip Itinerary", "sublabel": "Fare, stops & transfer", "tag": "Calculated", "width": 120 },
+    { "id": "alerts_view", "lane": "system", "col": 3, "type": "messagebus", "label": "Service Updates", "sublabel": "Line delay advisories", "width": 120 },
+    { "id": "settings_tools", "lane": "system", "col": 4, "type": "database", "label": "Tools & Settings", "sublabel": "Timetables & guide", "width": 120 },
+    { "id": "app_lifecycle", "lane": "modals", "col": 4, "type": "external", "label": "Exit / Background", "sublabel": "Back button / pause GPS", "width": 120 }
+  ],
+  "edges": [
+    { "id": "e-launch-map", "from": "launch", "to": "map_view", "label": "opens map", "variant": "default" },
+    { "id": "e-map-search", "from": "map_view", "to": "search_modal", "label": "tap search 🔍", "variant": "emphasis" },
+    { "id": "e-search-station", "from": "search_modal", "to": "station_view", "label": "select station", "variant": "emphasis" },
+    { "id": "e-map-locate", "from": "map_view", "to": "locate_me", "label": "tap Locate ⌖", "variant": "default" },
+    { "id": "e-map-station", "from": "map_view", "to": "station_view", "label": "tap station marker", "variant": "emphasis" },
+    { "id": "e-locate-train", "from": "locate_me", "to": "train_modal", "label": "tap moving train", "variant": "default" },
+    { "id": "e-train-plan", "from": "train_modal", "to": "route_planner", "label": "plan from train", "variant": "default" },
+    { "id": "e-stn-planner", "from": "station_view", "to": "route_planner", "label": "Plan Trip Here", "variant": "emphasis" },
+    { "id": "e-plan-calc", "from": "route_planner", "to": "trip_result", "label": "calculate route", "variant": "emphasis" },
+    { "id": "e-trip-settings", "from": "trip_result", "to": "settings_tools", "label": "open tools & fares", "variant": "default" },
+    { "id": "e-alerts-settings", "from": "alerts_view", "to": "settings_tools", "label": "open settings", "variant": "default" },
+    { "id": "e-settings-exit", "from": "settings_tools", "to": "app_lifecycle", "label": "back button / exit", "variant": "dashed" }
+  ],
+  "cards": [
+    {
+      "dot": "emerald",
+      "title": "Interactive Exploration",
+      "items": [
+        "Interactive Vector Map with real-time train positions",
+        "Tap station markers to inspect real-time departures",
+        "Tap live train markers to reveal speed and crowding metrics"
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "Smart Routing & Fares",
+      "items": [
+        "A* Dijkstra pathfinding across Purple, Green & Yellow lines",
+        "Interchange navigation guide at Majestic transfer hub",
+        "Live fare calculation with Smart Card discount breakdown"
+      ]
+    },
+    {
+      "dot": "violet",
+      "title": "System Lifecycle & Offline",
+      "items": [
+        "Capacitor Android hardware back button handler",
+        "Automatic background GPS & radio polling pause to preserve battery",
+        "Cached station metadata ensures full offline operation"
+      ]
+    }
+  ]
+}

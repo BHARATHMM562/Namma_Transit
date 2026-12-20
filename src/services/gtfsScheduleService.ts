@@ -90,17 +90,31 @@ class GTFSScheduleService {
       const stationCount = line.stations.length;
       if (stationCount < 2) continue;
 
-      // Determine first dispatch from origin terminal
-      // Sunday: 07:00 AM (420 min); Yellow: 05:30 AM (330 min); Purple & Green: 05:00 AM (300 min)
-      let firstDispatchMins = 300; // 05:00 AM
-      if (isSunday) {
-        firstDispatchMins = 420; // 07:00 AM
-      } else if (line.id === 'yellow') {
-        firstDispatchMins = 330; // 05:30 AM
-      }
+      // Determine first & last dispatch from origin terminals
+      const dayOfWeek = date.getDay();
+      const isMonday = dayOfWeek === 1;
+      let firstDispatchFwdMins = 300; // 05:00 AM
+      let firstDispatchBwdMins = 300; // 05:00 AM
+      let lastDispatchFwdMins = 1410; // 23:30 PM
+      let lastDispatchBwdMins = 1410; // 23:30 PM
 
-      // Last dispatch from origin terminal (23:00 for Yellow, 23:30 for Purple & Green)
-      const lastDispatchMins = line.id === 'yellow' ? 1380 : 1410;
+      if (line.id === 'pink') {
+        // Pink Line Phase 1 (Elevated):
+        // Mon: 04:55 AM (Kalena Agrahara) / 05:00 AM (S.G. Palya); Tue-Sat: 06:00 AM; Sun: 07:00 AM
+        // Last: 10:50 PM (Kalena Agrahara) / 10:54 PM (S.G. Palya)
+        firstDispatchFwdMins = isSunday ? 420 : isMonday ? 295 : 360;
+        firstDispatchBwdMins = isSunday ? 420 : isMonday ? 300 : 360;
+        lastDispatchFwdMins = 1370;
+        lastDispatchBwdMins = 1374;
+      } else if (isSunday) {
+        firstDispatchFwdMins = 420; // 07:00 AM
+        firstDispatchBwdMins = 420;
+      } else if (line.id === 'yellow') {
+        firstDispatchFwdMins = 330; // 05:30 AM
+        firstDispatchBwdMins = 330;
+        lastDispatchFwdMins = 1380; // 23:00 PM
+        lastDispatchBwdMins = 1380;
+      }
 
       // Forward Direction: stations[0] -> stations[stations.length - 1]
       const fwdDestStation = STATIONS[line.stations[stationCount - 1]];
@@ -113,8 +127,8 @@ class GTFSScheduleService {
         'forward',
         line.stations,
         `To ${fwdDestName}`,
-        firstDispatchMins,
-        lastDispatchMins,
+        firstDispatchFwdMins,
+        lastDispatchFwdMins,
         date,
         midnightMs,
         'fwd'
@@ -132,8 +146,8 @@ class GTFSScheduleService {
         'backward',
         reversedStations,
         `To ${bwdDestName}`,
-        firstDispatchMins,
-        lastDispatchMins,
+        firstDispatchBwdMins,
+        lastDispatchBwdMins,
         date,
         midnightMs,
         'bwd'
@@ -206,7 +220,7 @@ class GTFSScheduleService {
         currentMs = departureMs;
       }
 
-      const tripDepartureMs = stops[0].departureTimeMs;
+      const tripDepartureMs = stops[0].arrivalTimeMs;
       const tripArrivalMs = stops[stops.length - 1].arrivalTimeMs;
       const totalDurationMinutes = Math.round((tripArrivalMs - tripDepartureMs) / 60000);
 
